@@ -1,0 +1,255 @@
+/**
+ * /playlist — per-user saved playlists in MongoDB.
+ *
+ * Features:
+ *   - Auto-complete for playlist names as you type
+ *   - Interactive Select Menu (Dropdown) to pick and play playlists with 1 click
+ *
+ * Subcommands:
+ *   save <name>       — save the current queue as a playlist
+ *   load [name]       — load a saved playlist (or pick from dropdown)
+ *   list              — list your saved playlists + instant play dropdown
+ *   show [name]       — show tracks in a playlist
+ *   addcurrent [name] — add the currently playing track to a playlist
+ *   delete [name]     — delete a saved playlist
+ */
+
+const {
+  SlashCommandBuilder,
+  EmbedBuilder,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
+} = require('discord.js');
+const { getQueue, getOrCreateQueue } = require('../lib/player');
+const db = require('../lib/db');
+
+const data = new SlashCommandBuilder()
+  .setName('playlist')
+  .setDescription('Manage and play your saved playlists')
+  .addSubcommand(sub =>
+    sub
+      .setName('save')
+      .setDescription('Save the current queue as a new playlist')
+      .addStringOption(o => o.setName('name').setDescription('Name for your playlist').setRequired(true))
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('load')
+      .setDescription('Load and play a saved playlist')
+      .addStringOption(o =>
+        o
+          .setName('name')
+          .setDescription('Choose a playlist from the list')
+          .setAutocomplete(true)
+          .setRequired(false)
+      )
+  )
+  .addSubcommand(sub =>
+    sub.setName('list').setDescription('List your saved playlists with instant play dropdown')
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('show')
+      .setDescription('View tracks in a playlist')
+      .addStringOption(o =>
+        o
+          .setName('name')
+          .setDescription('Choose a playlist to inspect')
+          .setAutocomplete(true)
+          .setRequired(false)
+      )
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('addcurrent')
+      .setDescription('Add the currently playing track to a playlist')
+      .addStringOption(o =>
+        o
+          .setName('name')
+          .setDescription('Target playlist name')
+          .setAutocomplete(true)
+          .setRequired(true)
+      )
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('delete')
+      .setDescription('Delete a saved playlist')
+      .addStringOption(o =>
+        o
+          .setName('name')
+          .setDescription('Playlist to delete')
+          .setAutocomplete(true)
+          .setRequired(true)
+      )
+  );
+
+/** Autocomplete handler for Discord search */
+async function autocomplete(interaction) {
+  try {
+    const focusedValue = interaction.options.getFocused().toLowerCase();
+    const playlists = await db.listPlaylists(interaction.user.id);
+    if (!playlists || playlists.length === 0) {
+      return interaction.respond([]);
+    }
+
+    const filtered = playlists
+      .filter(p => p.name.toLowerCase().includes(focusedValue))
+      .slice(0, 25);
+
+    await interaction.respond(
+      filtered.map(p => ({
+        name: `📁 ${p.name} (${p.tracks.length} tracks)`,
+        value: p.name,
+      }))
+    );
+  } catch (err) {
+    console.error('[playlist:autocomplete]', err.message);
+  }
+}
+
+async function execute({ member, channel, reply, options }) {
+  const userId = member.id ?? member.user?.id;
+  const sub = options.subcommand;
+
+  switch (sub) {
+    case 'save': {
+      const name = options.name;
+      const q = getQueue(member.guild.id);
+      if (!q || q.tracks.length === 0) return reply('❌ The queue is empty — nothing to save.');
+      await db.savePlaylist(userId, name, q.tracks);
+      reply(`✅ Saved **${q.tracks.length}** tracks as **${name}** in your cloud playlists!`);
+      break;
+    }
+
+    case 'load': {
+      const name = options.name;
+
+      // If user provided a name directly or picked via autocomplete
+      if (name) {
+        const tracks = await db.loadPlaylist(userId, name);
+        if (!tracks || tracks.length === 0) return reply(`❌ No playlist named **${name}** found.`);
+
+        const voice = member.voice?.channel;
+        if (!voice) return reply('❌ Join a voice channel first!');
+
+        const q = getOrCreateQueue(member.guild.id);
+        if (!q.connection) await q.connect(voice, channel);
+        await q.enqueue(tracks, channel);
+        return reply(`🎶 Loaded playlist **${name}** (${tracks.length} tracks)`);
+      }
+
+      // If no name was specified, show an interactive dropdown menu
+      const playlists = await db.listPlaylists(userId);
+      if (!playlists || playlists.length === 0) {
+        return reply('📭 You have no saved playlists yet. Use `/playlist save <name>` to create one!');
+      }
+
+      const selectMenu = new StringSelectMenuBuilder()
+        .setCustomId(`playlist_load_select:${userId}`)
+        .setPlaceholder('📁 Select a playlist to play…')
+        .addOptions(
+          playlists.slice(0, 25).map((p, i) =>
+            new StringSelectMenuOptionBuilder()
+              .setLabel(`${i + 1}. ${p.name}`.slice(0, 100))
+              .setDescription(`${p.tracks.length} tracks`.slice(0, 100))
+              .setValue(p.name)
+              .setEmoji('🎵')
+          )
+        );
+
+      const row = new ActionRowBuilder().addComponents(selectMenu);
+      const embed = new EmbedBuilder()
+        .setTitle('📂 Your Cloud Playlists')
+        .setDescription('Select a playlist below to start playing immediately:')
+        .setColor(0x5865f2);
+
+      return reply({
+        embeds: [embed],
+        components: [row],
+      });
+    }
+
+    case 'list': {
+      const playlists = await db.listPlaylists(userId);
+      if (!playlists || playlists.length === 0) {
+        return reply('📭 You have no saved playlists yet. Use `/playlist save <name>` while listening to music!');
+      }
+
+      const lines = playlists.map((p, i) => `**${i + 1}.** 📁 **${p.name}** — \`${p.tracks.length} tracks\``);
+
+      const selectMenu = new StringSelectMenuBuilder()
+        .setCustomId(`playlist_load_select:${userId}`)
+        .setPlaceholder('▶️ Pick a playlist to play now…')
+        .addOptions(
+          playlists.slice(0, 25).map(p =>
+            new StringSelectMenuOptionBuilder()
+              .setLabel(p.name.slice(0, 100))
+              .setDescription(`${p.tracks.length} tracks`)
+              .setValue(p.name)
+              .setEmoji('▶️')
+          )
+        );
+
+      const row = new ActionRowBuilder().addComponents(selectMenu);
+
+      const embed = new EmbedBuilder()
+        .setAuthor({
+          name: `${member.displayName || member.user.username}'s Playlists`,
+          iconURL: member.user?.displayAvatarURL?.() || 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',
+        })
+        .setTitle(`📋 Saved Playlists (${playlists.length})`)
+        .setDescription(lines.join('\n') + '\n\n*Choose a playlist below to load and play:*')
+        .setColor(0x13aa52)
+        .setFooter({ text: 'DevMusic Cloud Database' });
+
+      return reply({ embeds: [embed], components: [row] });
+    }
+
+    case 'show': {
+      let name = options.name;
+
+      if (!name) {
+        const playlists = await db.listPlaylists(userId);
+        if (!playlists || playlists.length === 0) return reply('📭 You have no saved playlists.');
+        name = playlists[0].name;
+      }
+
+      const tracks = await db.showPlaylist(userId, name);
+      if (!tracks || tracks.length === 0) return reply(`❌ No playlist named **${name}** found.`);
+
+      const lines = tracks.slice(0, 15).map((t, i) => `\`${i + 1}.\` [${t.title}](${t.url}) — \`${t.artist}\``);
+      const extra = tracks.length > 15 ? `\n*…and ${tracks.length - 15} more tracks*` : '';
+
+      const embed = new EmbedBuilder()
+        .setTitle(`📁 Playlist: ${name}`)
+        .setDescription(lines.join('\n') + extra)
+        .setFooter({ text: `${tracks.length} tracks • MongoDB` })
+        .setColor(0x5865f2);
+
+      return reply({ embeds: [embed] });
+    }
+
+    case 'addcurrent': {
+      const name = options.name;
+      const q = getQueue(member.guild.id);
+      const track = q?.nowPlaying();
+      if (!track) return reply('❌ Nothing is playing right now.');
+      await db.addToPlaylist(userId, name, track);
+      return reply(`✅ Added **${track.title}** to **${name}**`);
+    }
+
+    case 'delete': {
+      const name = options.name;
+      const ok = await db.deletePlaylist(userId, name);
+      if (!ok) return reply(`❌ No playlist named **${name}** found.`);
+      return reply(`🗑️ Deleted playlist **${name}**.`);
+    }
+
+    default:
+      reply('❌ Unknown subcommand.');
+  }
+}
+
+module.exports = { data, execute, autocomplete };

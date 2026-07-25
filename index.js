@@ -1,0 +1,63 @@
+/**
+ * DevMusic — Discord Music Bot
+ * Entry point: loads .env, sets FFMPEG path, connects to DB, registers commands & events, logs in.
+ */
+
+require('dotenv').config();
+
+// Set ffmpeg path from ffmpeg-static before anything uses it
+const ffmpegPath = require('ffmpeg-static');
+process.env.FFMPEG_PATH = ffmpegPath;
+
+const { Client, Collection, GatewayIntentBits } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+const { connectDB } = require('./lib/db');
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+});
+
+// ─── Load commands ───
+client.commands = new Collection();
+const commandsDir = path.join(__dirname, 'commands');
+for (const file of fs.readdirSync(commandsDir).filter(f => f.endsWith('.js'))) {
+  const cmd = require(path.join(commandsDir, file));
+  if (cmd.data) {
+    client.commands.set(cmd.data.name, cmd);
+    console.log(`  📦 Command: /${cmd.data.name}`);
+  }
+}
+
+// ─── Load events ───
+const eventsDir = path.join(__dirname, 'events');
+for (const file of fs.readdirSync(eventsDir).filter(f => f.endsWith('.js'))) {
+  const event = require(path.join(eventsDir, file));
+  if (event.once) {
+    client.once(event.name, (...args) => event.execute(...args));
+  } else {
+    client.on(event.name, (...args) => event.execute(...args));
+  }
+  console.log(`  ⚡ Event: ${event.name}`);
+}
+
+// ─── Boot & Login ───
+async function start() {
+  // Connect to MongoDB
+  await connectDB();
+
+  const token = process.env.DISCORD_TOKEN;
+  if (!token) {
+    console.error('❌ No DISCORD_TOKEN found in .env');
+    process.exit(1);
+  }
+
+  client.login(token);
+}
+
+start();
