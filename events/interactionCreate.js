@@ -109,7 +109,139 @@ module.exports = {
 
     // ─── Dropdown Menus ───
     if (interaction.isStringSelectMenu()) {
-      // 1) Song Search Selection
+
+      // ─── Panel Filters Dropdown ───
+      if (interaction.customId === 'panel_filters') {
+        const selected = interaction.values[0];
+        const q = getQueue(interaction.guildId);
+
+        switch (selected) {
+          case 'filter_lyrics': {
+            await interaction.deferUpdate().catch(() => {});
+            if (q) await toggleLyrics(q);
+            return;
+          }
+
+          case 'filter_playlists': {
+            const playlists = await db.listPlaylists(interaction.user.id);
+            if (!playlists || playlists.length === 0) {
+              return interaction.reply({
+                content: '📭 You have no saved playlists yet.\nUse `/playlist save <name>` or select **Add to Playlist** to create one!',
+                flags: MessageFlags.Ephemeral,
+              });
+            }
+
+            const selectMenu = new StringSelectMenuBuilder()
+              .setCustomId(`playlist_load_select:${interaction.user.id}`)
+              .setPlaceholder('▶️ Choose a playlist to play…')
+              .addOptions(
+                playlists.slice(0, 25).map(p =>
+                  new StringSelectMenuOptionBuilder()
+                    .setLabel(p.name.slice(0, 100))
+                    .setDescription(`${p.tracks.length} tracks`)
+                    .setValue(p.name)
+                    .setEmoji('🎵')
+                )
+              );
+
+            const row = new ActionRowBuilder().addComponents(selectMenu);
+            const embed = new EmbedBuilder()
+              .setTitle('📂 Your Playlists')
+              .setDescription(
+                playlists.map((p, i) => `**${i + 1}.** 📁 **${p.name}** — \`${p.tracks.length} tracks\``).join('\n') +
+                '\n\n*Select a playlist below to start playing:*'
+              )
+              .setColor(0x2b2d31);
+
+            return interaction.reply({
+              embeds: [embed],
+              components: [row],
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+
+          case 'filter_add_playlist': {
+            if (!q || !q.nowPlaying()) {
+              return interaction.reply({ content: '❌ Nothing is playing right now.', flags: MessageFlags.Ephemeral });
+            }
+
+            const track = q.nowPlaying();
+            const playlists = await db.listPlaylists(interaction.user.id);
+
+            if (!playlists || playlists.length === 0) {
+              const modal = new ModalBuilder()
+                .setCustomId('modal_create_playlist_add')
+                .setTitle('Create Playlist & Save Song');
+
+              const nameInput = new TextInputBuilder()
+                .setCustomId('playlist_name_input')
+                .setLabel('Playlist Name')
+                .setPlaceholder('e.g. My Favorites, Phonk, Chill Vibes')
+                .setStyle(TextInputStyle.Short)
+                .setRequired(true);
+
+              modal.addComponents(new ActionRowBuilder().addComponents(nameInput));
+              return interaction.showModal(modal);
+            }
+
+            const selectMenu = new StringSelectMenuBuilder()
+              .setCustomId(`playlist_add_select:${interaction.user.id}`)
+              .setPlaceholder('❤️ Choose playlist to add song to…')
+              .addOptions(
+                playlists.slice(0, 25).map(p =>
+                  new StringSelectMenuOptionBuilder()
+                    .setLabel(p.name.slice(0, 100))
+                    .setDescription(`Currently ${p.tracks.length} tracks`)
+                    .setValue(p.name)
+                    .setEmoji('📁')
+                )
+              );
+
+            const row = new ActionRowBuilder().addComponents(selectMenu);
+            return interaction.reply({
+              content: `Save **${track.title}** to which playlist?`,
+              components: [row],
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+
+          case 'filter_watch': {
+            const track = q?.nowPlaying();
+            const url = track?.url || 'https://music.youtube.com';
+            return interaction.reply({
+              content: `📺 **Watch:** ${url}`,
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+
+          case 'filter_prev': {
+            await interaction.deferUpdate().catch(() => {});
+            if (q) q.previous();
+            return;
+          }
+
+          case 'filter_vol_up': {
+            await interaction.deferUpdate().catch(() => {});
+            if (q) {
+              q.adjustVolume(10);
+              await updatePanel(q);
+            }
+            return;
+          }
+
+          case 'filter_vol_down': {
+            await interaction.deferUpdate().catch(() => {});
+            if (q) {
+              q.adjustVolume(-10);
+              await updatePanel(q);
+            }
+            return;
+          }
+        }
+        return;
+      }
+
+      // ─── Song Search Selection ───
       if (interaction.customId.startsWith('play_search_select')) {
         const [_, allowedUserId] = interaction.customId.split(':');
         if (allowedUserId && interaction.user.id !== allowedUserId) {
@@ -159,7 +291,7 @@ module.exports = {
         return;
       }
 
-      // 2) Playlist Load Selection
+      // ─── Playlist Load Selection ───
       if (interaction.customId.startsWith('playlist_load_select')) {
         const [_, allowedUserId] = interaction.customId.split(':');
         if (allowedUserId && interaction.user.id !== allowedUserId) {
@@ -209,7 +341,7 @@ module.exports = {
         return;
       }
 
-      // 3) Add Current Song to Playlist Selection
+      // ─── Add Current Song to Playlist Selection ───
       if (interaction.customId.startsWith('playlist_add_select')) {
         const selectedPlaylist = interaction.values[0];
         const q = getQueue(interaction.guildId);
@@ -232,96 +364,6 @@ module.exports = {
     if (interaction.isButton()) {
       const q = getQueue(interaction.guildId);
 
-      // Playlists button works even if paused or idle
-      if (interaction.customId === 'panel_playlists') {
-        const playlists = await db.listPlaylists(interaction.user.id);
-        if (!playlists || playlists.length === 0) {
-          return interaction.reply({
-            content: '📭 You have no saved playlists yet.\nUse `/playlist save <name>` or click **❤️ +Playlist** to create one!',
-            flags: MessageFlags.Ephemeral,
-          });
-        }
-
-        const selectMenu = new StringSelectMenuBuilder()
-          .setCustomId(`playlist_load_select:${interaction.user.id}`)
-          .setPlaceholder('▶️ Choose a playlist to play…')
-          .addOptions(
-            playlists.slice(0, 25).map(p =>
-              new StringSelectMenuOptionBuilder()
-                .setLabel(p.name.slice(0, 100))
-                .setDescription(`${p.tracks.length} tracks`)
-                .setValue(p.name)
-                .setEmoji('🎵')
-            )
-          );
-
-        const row = new ActionRowBuilder().addComponents(selectMenu);
-        const embed = new EmbedBuilder()
-          .setTitle('📂 Your Cloud Playlists')
-          .setDescription(
-            playlists.map((p, i) => `**${i + 1}.** 📁 **${p.name}** — \`${p.tracks.length} tracks\``).join('\n') +
-            '\n\n*Select a playlist below to start playing immediately:*'
-          )
-          .setColor(0x5865f2);
-
-        return interaction.reply({
-          embeds: [embed],
-          components: [row],
-          flags: MessageFlags.Ephemeral,
-        });
-      }
-
-      // Add to playlist button
-      if (interaction.customId === 'panel_add_playlist') {
-        const track = q?.nowPlaying();
-        if (!track) {
-          return interaction.reply({
-            content: '❌ Nothing is playing right now.',
-            flags: MessageFlags.Ephemeral,
-          });
-        }
-
-        const playlists = await db.listPlaylists(interaction.user.id);
-
-        if (!playlists || playlists.length === 0) {
-          // If no playlists exist yet, show modal to create first playlist
-          const modal = new ModalBuilder()
-            .setCustomId('modal_create_playlist_add')
-            .setTitle('Create Playlist & Save Song');
-
-          const nameInput = new TextInputBuilder()
-            .setCustomId('playlist_name_input')
-            .setLabel('Playlist Name')
-            .setPlaceholder('e.g. My Favorites, Phonk, Chill Vibes')
-            .setStyle(TextInputStyle.Short)
-            .setRequired(true);
-
-          modal.addComponents(new ActionRowBuilder().addComponents(nameInput));
-          return interaction.showModal(modal);
-        }
-
-        // If user already has playlists, show dropdown with existing playlists + modal option
-        const selectMenu = new StringSelectMenuBuilder()
-          .setCustomId(`playlist_add_select:${interaction.user.id}`)
-          .setPlaceholder('❤️ Choose playlist to add song to…')
-          .addOptions(
-            playlists.slice(0, 25).map(p =>
-              new StringSelectMenuOptionBuilder()
-                .setLabel(p.name.slice(0, 100))
-                .setDescription(`Currently ${p.tracks.length} tracks`)
-                .setValue(p.name)
-                .setEmoji('📁')
-            )
-          );
-
-        const row = new ActionRowBuilder().addComponents(selectMenu);
-        return interaction.reply({
-          content: `Save **${track.title}** to which playlist?`,
-          components: [row],
-          flags: MessageFlags.Ephemeral,
-        });
-      }
-
       if (!q) {
         return interaction.reply({
           content: '❌ Nothing is playing in this server right now.',
@@ -332,11 +374,6 @@ module.exports = {
       await interaction.deferUpdate().catch(() => {});
 
       switch (interaction.customId) {
-        case 'panel_prev': {
-          q.previous();
-          break;
-        }
-
         case 'panel_playpause': {
           const { AudioPlayerStatus } = require('@discordjs/voice');
           if (q.player.state.status === AudioPlayerStatus.Paused) {
@@ -353,14 +390,8 @@ module.exports = {
           break;
         }
 
-        case 'panel_vol_down': {
-          q.adjustVolume(-10);
-          await updatePanel(q);
-          break;
-        }
-
-        case 'panel_vol_up': {
-          q.adjustVolume(10);
+        case 'panel_stop': {
+          q.stop();
           await updatePanel(q);
           break;
         }
@@ -377,14 +408,10 @@ module.exports = {
           break;
         }
 
-        case 'panel_stop': {
-          q.stop();
+        case 'panel_autoplay': {
+          // Toggle autoplay — when queue ends, auto-search similar tracks
+          q.autoplay = !q.autoplay;
           await updatePanel(q);
-          break;
-        }
-
-        case 'panel_lyrics': {
-          await toggleLyrics(q);
           break;
         }
       }
