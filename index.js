@@ -21,6 +21,10 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
   ],
+  rest: {
+    timeout: 10000,
+    retries: 2,
+  },
 });
 
 // ─── Load commands ───

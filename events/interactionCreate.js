@@ -19,11 +19,20 @@ const { updatePanel, toggleLyrics } = require('../lib/panel');
 const youtube = require('../lib/youtube');
 const db = require('../lib/db');
 
+function withTimeout(promise, ms, timeoutMessage) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(timeoutMessage)), ms)
+    ),
+  ]);
+}
+
 module.exports = {
   name: 'interactionCreate',
   async execute(interaction) {
     console.log(
-      `[interactionCreate] Interaction received: type=${interaction.type} | commandName=${interaction.commandName || 'N/A'} | customId=${interaction.customId || 'N/A'} | user=${interaction.user?.tag} (${interaction.user?.id}) | guild=${interaction.guildId}`
+      `[interactionCreate] Interaction received: type=${interaction.type} | commandName=${interaction.commandName || 'N/A'} | customId=${interaction.customId || 'N/A'} | user=${interaction.user?.tag} (${interaction.user?.id}) | guild=${interaction.guildId} | interactionId=${interaction.id} | appId=${interaction.applicationId}`
     );
 
     try {
@@ -67,7 +76,9 @@ module.exports = {
 
       // ─── Slash Commands ───
       if (interaction.isChatInputCommand()) {
-        console.log(`[slash:start] /${interaction.commandName} invoked by ${interaction.user?.tag} in guild ${interaction.guildId}`);
+        console.log(
+          `[slash:start] /${interaction.commandName} invoked by ${interaction.user?.tag} in guild ${interaction.guildId} [interactionId=${interaction.id}, appId=${interaction.applicationId}]`
+        );
 
         const command = interaction.client.commands.get(interaction.commandName);
         if (!command) {
@@ -90,12 +101,16 @@ module.exports = {
         }
 
         // Trace: deferReply()
-        console.log(`[slash:deferReply:before] Deferring reply for /${interaction.commandName}...`);
+        console.log(
+          `[slash:deferReply:before] Deferring reply for /${interaction.commandName}... [interactionId=${interaction.id}, tokenPrefix=${interaction.token ? interaction.token.slice(0, 10) : 'none'}]`
+        );
         try {
           await interaction.deferReply();
-          console.log(`[slash:deferReply:after] Successfully deferred reply for /${interaction.commandName}`);
+          console.log(
+            `[slash:deferReply:after] Successfully deferred reply for /${interaction.commandName} [deferred=${interaction.deferred}]`
+          );
         } catch (deferErr) {
-          console.error(`[slash:deferReply:error] Failed to defer reply for /${interaction.commandName}:`, deferErr.message);
+          console.error(`[slash:deferReply:error] Failed to defer reply for /${interaction.commandName}:`, deferErr);
         }
 
         const opts = {};
@@ -117,34 +132,53 @@ module.exports = {
         // Trace: reply() → interaction.editReply()
         const replyFn = async (content) => {
           console.log(`[slash:reply:before] reply() called for /${interaction.commandName}`);
-          try {
-            const payload = typeof content === 'string' ? { content } : content;
-            if (interaction.deferred || interaction.replied) {
-              console.log(`[slash:editReply:before] Calling interaction.editReply() for /${interaction.commandName}...`);
-              const res = await interaction.editReply(payload);
-              console.log(`[slash:editReply:after] Successfully edited reply for /${interaction.commandName}`);
-              hasReplied = true;
-              return res;
-            } else {
-              console.log(`[slash:reply:direct:before] Calling interaction.reply() for /${interaction.commandName}...`);
-              const res = await interaction.reply(payload);
-              console.log(`[slash:reply:direct:after] Successfully replied for /${interaction.commandName}`);
-              hasReplied = true;
-              return res;
-            }
-          } catch (err) {
-            console.error(`[slash:editReply:error] Failed to edit/send reply for /${interaction.commandName}:`, err);
-            // Fallback attempt via followUp if editReply failed
+          const payload = typeof content === 'string' ? { content } : content;
+
+          if (interaction.deferred || interaction.replied) {
+            console.log(
+              `[slash:editReply:before] Calling interaction.editReply() for /${interaction.commandName}... [interactionId=${interaction.id}, tokenPrefix=${interaction.token ? interaction.token.slice(0, 10) : 'none'}]`
+            );
             try {
-              if (interaction.deferred || interaction.replied) {
+              const res = await withTimeout(
+                interaction.editReply(payload),
+                8000,
+                `interaction.editReply() timed out after 8000ms for /${interaction.commandName}`
+              );
+              console.log(`[slash:editReply:after] interaction.editReply() succeeded for /${interaction.commandName}`);
+              hasReplied = true;
+              return res;
+            } catch (error) {
+              console.error('[slash:editReply:error]', error);
+              // Fallback attempt via followUp if editReply failed or timed out
+              try {
                 console.log(`[slash:followUp:before] Attempting interaction.followUp fallback for /${interaction.commandName}...`);
-                const payload = typeof content === 'string' ? { content } : content;
-                await interaction.followUp(payload);
+                const followUpRes = await withTimeout(
+                  interaction.followUp(payload),
+                  5000,
+                  `interaction.followUp() timed out after 5000ms for /${interaction.commandName}`
+                );
                 console.log(`[slash:followUp:after] Successfully sent followUp for /${interaction.commandName}`);
                 hasReplied = true;
+                return followUpRes;
+              } catch (followUpErr) {
+                console.error(`[slash:followUp:error] Fallback followUp also failed:`, followUpErr);
               }
-            } catch (followUpErr) {
-              console.error(`[slash:followUp:error] Fallback followUp also failed:`, followUpErr.message);
+            }
+          } else {
+            console.log(
+              `[slash:reply:direct:before] Calling interaction.reply() for /${interaction.commandName}... [interactionId=${interaction.id}]`
+            );
+            try {
+              const res = await withTimeout(
+                interaction.reply(payload),
+                8000,
+                `interaction.reply() timed out after 8000ms for /${interaction.commandName}`
+              );
+              console.log(`[slash:reply:direct:after] interaction.reply() succeeded for /${interaction.commandName}`);
+              hasReplied = true;
+              return res;
+            } catch (error) {
+              console.error('[slash:reply:direct:error]', error);
             }
           }
         };
