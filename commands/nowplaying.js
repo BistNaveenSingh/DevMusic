@@ -13,6 +13,7 @@ async function execute({ member, channel, reply }) {
   // Re-send the panel in the current channel
   q.textChannel = channel;
   await sendPanel(q);
+  await reply('🎶 Displaying current track panel.');
 }
 
 module.exports = { data, execute };
