@@ -104,13 +104,18 @@ module.exports = {
         console.log(
           `[slash:deferReply:before] Deferring reply for /${interaction.commandName}... [interactionId=${interaction.id}, tokenPrefix=${interaction.token ? interaction.token.slice(0, 10) : 'none'}]`
         );
+        // Track whether deferReply() failed — Discord may still have processed the
+        // request even though it threw (10062 + 40060 race condition). If so,
+        // replyFn must use editReply() instead of reply().
+        let deferFailed = false;
         try {
           await interaction.deferReply();
           console.log(
             `[slash:deferReply:after] Successfully deferred reply for /${interaction.commandName} [deferred=${interaction.deferred}]`
           );
         } catch (deferErr) {
-          console.error(`[slash:deferReply:error] Failed to defer reply for /${interaction.commandName}:`, deferErr);
+          deferFailed = true;
+          console.error(`[slash:deferReply:error] Failed to defer reply for /${interaction.commandName}:`, deferErr.message);
         }
 
         const opts = {};
@@ -131,12 +136,16 @@ module.exports = {
 
         // Trace: reply() → interaction.editReply()
         const replyFn = async (content) => {
+          if (hasReplied) return; // prevent double-reply
           console.log(`[slash:reply:before] reply() called for /${interaction.commandName}`);
           const payload = typeof content === 'string' ? { content } : content;
 
-          if (interaction.deferred || interaction.replied) {
+          // Use editReply when:
+          //  a) discord.js confirmed deferred/replied, OR
+          //  b) deferReply() threw but Discord may have processed it anyway (race: 10062→40060)
+          if (interaction.deferred || interaction.replied || deferFailed) {
             console.log(
-              `[slash:editReply:before] Calling interaction.editReply() for /${interaction.commandName}... [interactionId=${interaction.id}, tokenPrefix=${interaction.token ? interaction.token.slice(0, 10) : 'none'}]`
+              `[slash:editReply:before] Calling interaction.editReply() for /${interaction.commandName}... [deferred=${interaction.deferred}, replied=${interaction.replied}, deferFailed=${deferFailed}]`
             );
             try {
               const res = await withTimeout(
@@ -147,24 +156,24 @@ module.exports = {
               console.log(`[slash:editReply:after] interaction.editReply() succeeded for /${interaction.commandName}`);
               hasReplied = true;
               return res;
-            } catch (error) {
-              console.error('[slash:editReply:error]', error);
-              // Fallback attempt via followUp if editReply failed or timed out
+            } catch (editErr) {
+              console.error('[slash:editReply:error]', editErr.message);
+              // editReply failed — try followUp as last resort
               try {
-                console.log(`[slash:followUp:before] Attempting interaction.followUp fallback for /${interaction.commandName}...`);
                 const followUpRes = await withTimeout(
                   interaction.followUp(payload),
                   5000,
                   `interaction.followUp() timed out after 5000ms for /${interaction.commandName}`
                 );
-                console.log(`[slash:followUp:after] Successfully sent followUp for /${interaction.commandName}`);
+                console.log(`[slash:followUp:after] Sent followUp for /${interaction.commandName}`);
                 hasReplied = true;
                 return followUpRes;
               } catch (followUpErr) {
-                console.error(`[slash:followUp:error] Fallback followUp also failed:`, followUpErr);
+                console.error(`[slash:followUp:error]`, followUpErr.message);
               }
             }
           } else {
+            // Not deferred/replied yet — use a fresh reply()
             console.log(
               `[slash:reply:direct:before] Calling interaction.reply() for /${interaction.commandName}... [interactionId=${interaction.id}]`
             );
@@ -177,8 +186,19 @@ module.exports = {
               console.log(`[slash:reply:direct:after] interaction.reply() succeeded for /${interaction.commandName}`);
               hasReplied = true;
               return res;
-            } catch (error) {
-              console.error('[slash:reply:direct:error]', error);
+            } catch (replyErr) {
+              console.error('[slash:reply:direct:error]', replyErr.message);
+              // If Discord says "already acknowledged" (40060), fall back to editReply
+              if (replyErr.code === 40060) {
+                console.log(`[slash:reply:direct:fallback] 40060 detected — trying editReply instead`);
+                try {
+                  const res = await withTimeout(interaction.editReply(payload), 8000, 'editReply fallback timed out');
+                  hasReplied = true;
+                  return res;
+                } catch (editFallbackErr) {
+                  console.error('[slash:reply:direct:editFallback:error]', editFallbackErr.message);
+                }
+              }
             }
           }
         };
