@@ -13,6 +13,7 @@ const { Client, Collection, GatewayIntentBits } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 const { connectDB } = require('./lib/db');
+const { deployCommands } = require('./deploy-commands');
 
 const client = new Client({
   intents: [
@@ -54,6 +55,9 @@ for (const file of fs.readdirSync(eventsDir).filter(f => f.endsWith('.js'))) {
 async function start() {
   // Connect to MongoDB
   await connectDB();
+
+  // Auto-register slash commands with Discord REST API on startup
+  await deployCommands();
 
   const token = process.env.DISCORD_TOKEN;
   if (!token) {
