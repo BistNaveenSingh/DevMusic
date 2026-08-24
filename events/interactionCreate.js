@@ -212,16 +212,20 @@ module.exports = {
         // Trace: command.execute()
         console.log(`[slash:execute:before] Executing command.execute() for /${interaction.commandName} with options:`, JSON.stringify(opts));
         try {
-          await command.execute({
-            query: opts.query ?? opts.name ?? '',
-            member: member,
-            guild: interaction.guild,
-            guildId: interaction.guildId,
-            channel: interaction.channel,
-            reply: replyFn,
-            options: opts,
-            interaction: interaction,
-          });
+          await withTimeout(
+            command.execute({
+              query: opts.query ?? opts.name ?? '',
+              member: member,
+              guild: interaction.guild,
+              guildId: interaction.guildId,
+              channel: interaction.channel,
+              reply: replyFn,
+              options: opts,
+              interaction: interaction,
+            }),
+            12000,
+            `/${interaction.commandName} timed out after 12000ms`
+          );
           console.log(`[slash:execute:after] Successfully finished command.execute() for /${interaction.commandName}`);
         } catch (err) {
           console.error(`[slash:execute:error] Unhandled error during /${interaction.commandName} execution:`, err);

@@ -28,6 +28,8 @@ DevMusic is a Discord music bot built with `discord.js`. It supports YouTube Mus
 
    `GUILD_ID` is optional. Without it, slash commands are registered globally. `MONGODB_URI` is optional; playlist data will not persist when it is omitted.
 
+   For MongoDB Atlas, add your Render service's outbound IP addresses under **Network Access**. During testing, Atlas can temporarily allow `0.0.0.0/0`, but a restricted production allowlist is safer.
+
 3. Enable the **Message Content Intent** and **Voice States Intent** for the bot in the Discord Developer Portal.
 
 4. Invite the bot with the `bot` and `applications.commands` scopes and permissions to view channels, send messages, connect to voice, and speak.
