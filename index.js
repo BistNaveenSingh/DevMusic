@@ -70,10 +70,18 @@ async function start() {
   // Start dummy HTTP server for Render's port check / health check
   const http = require('http');
   const port = process.env.PORT || 3000;
-  http.createServer((req, res) => {
+  const healthServer = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('DevMusic Bot is online!\n');
-  }).listen(port, () => {
+  });
+  healthServer.on('error', err => {
+    if (err.code === 'EADDRINUSE') {
+      console.warn(`⚠️ Port ${port} is already in use; health endpoint was not started.`);
+      return;
+    }
+    console.error('❌ Health server error:', err.message);
+  });
+  healthServer.listen(port, () => {
     console.log(`📡 Render Port Binder: Listening on port ${port}`);
   });
 }
