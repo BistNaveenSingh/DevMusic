@@ -24,9 +24,10 @@ DevMusic is a Discord music bot built with `discord.js`. It supports YouTube Mus
    CLIENT_ID=your_application_client_id
    GUILD_ID=your_test_server_id
    MONGODB_URI=your_mongodb_connection_string
+   YT_DLP_AUTO_UPDATE=false
    ```
 
-   `GUILD_ID` is optional. Without it, slash commands are registered globally. `MONGODB_URI` is optional; playlist data will not persist when it is omitted.
+   `GUILD_ID` is optional. Without it, slash commands are registered globally. `MONGODB_URI` is optional; playlist data will not persist when it is omitted. Leave `YT_DLP_AUTO_UPDATE=false` in Render to avoid GitHub release API rate limits; enable it only when you intentionally want a startup update.
 
    For MongoDB Atlas, add your Render service's outbound IP addresses under **Network Access**. During testing, Atlas can temporarily allow `0.0.0.0/0`, but a restricted production allowlist is safer.
 
