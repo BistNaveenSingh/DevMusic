@@ -19,6 +19,10 @@ const { updatePanel, toggleLyrics } = require('../lib/panel');
 const youtube = require('../lib/youtube');
 const db = require('../lib/db');
 
+const DISCORD_REPLY_TIMEOUT = 25000;
+const DISCORD_FOLLOWUP_TIMEOUT = 10000;
+const COMMAND_TIMEOUT = 30000;
+
 function withTimeout(promise, ms, timeoutMessage) {
   return Promise.race([
     promise,
@@ -150,8 +154,8 @@ module.exports = {
             try {
               const res = await withTimeout(
                 interaction.editReply(payload),
-                8000,
-                `interaction.editReply() timed out after 8000ms for /${interaction.commandName}`
+                DISCORD_REPLY_TIMEOUT,
+                `interaction.editReply() timed out after ${DISCORD_REPLY_TIMEOUT}ms for /${interaction.commandName}`
               );
               console.log(`[slash:editReply:after] interaction.editReply() succeeded for /${interaction.commandName}`);
               hasReplied = true;
@@ -162,8 +166,8 @@ module.exports = {
               try {
                 const followUpRes = await withTimeout(
                   interaction.followUp(payload),
-                  5000,
-                  `interaction.followUp() timed out after 5000ms for /${interaction.commandName}`
+                  DISCORD_FOLLOWUP_TIMEOUT,
+                  `interaction.followUp() timed out after ${DISCORD_FOLLOWUP_TIMEOUT}ms for /${interaction.commandName}`
                 );
                 console.log(`[slash:followUp:after] Sent followUp for /${interaction.commandName}`);
                 hasReplied = true;
@@ -180,8 +184,8 @@ module.exports = {
             try {
               const res = await withTimeout(
                 interaction.reply(payload),
-                8000,
-                `interaction.reply() timed out after 8000ms for /${interaction.commandName}`
+                DISCORD_REPLY_TIMEOUT,
+                `interaction.reply() timed out after ${DISCORD_REPLY_TIMEOUT}ms for /${interaction.commandName}`
               );
               console.log(`[slash:reply:direct:after] interaction.reply() succeeded for /${interaction.commandName}`);
               hasReplied = true;
@@ -192,7 +196,7 @@ module.exports = {
               if (replyErr.code === 40060) {
                 console.log(`[slash:reply:direct:fallback] 40060 detected — trying editReply instead`);
                 try {
-                  const res = await withTimeout(interaction.editReply(payload), 8000, 'editReply fallback timed out');
+                  const res = await withTimeout(interaction.editReply(payload), DISCORD_REPLY_TIMEOUT, 'editReply fallback timed out');
                   hasReplied = true;
                   return res;
                 } catch (editFallbackErr) {
@@ -223,8 +227,8 @@ module.exports = {
               options: opts,
               interaction: interaction,
             }),
-            12000,
-            `/${interaction.commandName} timed out after 12000ms`
+            COMMAND_TIMEOUT,
+            `/${interaction.commandName} timed out after ${COMMAND_TIMEOUT}ms`
           );
           console.log(`[slash:execute:after] Successfully finished command.execute() for /${interaction.commandName}`);
         } catch (err) {

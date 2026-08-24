@@ -23,7 +23,7 @@ const client = new Client({
     GatewayIntentBits.MessageContent,
   ],
   rest: {
-    timeout: 10000,
+    timeout: 30000,
     retries: 2,
   },
 });
