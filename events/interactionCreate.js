@@ -390,8 +390,8 @@ module.exports = {
             });
           }
 
-          const selectedUrl = interaction.values[0];
-          if (!selectedUrl) return;
+          const selectedValue = interaction.values[0];
+          if (!selectedValue) return;
 
           await interaction.deferUpdate().catch(() => {});
 
@@ -403,8 +403,25 @@ module.exports = {
             });
           }
 
-          const info = await youtube.getInfo(selectedUrl);
-          if (!info) {
+          // Build a track object from the spotify:track:Title|||Artist virtual URL
+          let track;
+          if (selectedValue.startsWith('spotify:')) {
+            const payload = selectedValue.replace(/^spotify:[^:]+:/, '');
+            const [title, artist] = payload.split('|||');
+            track = {
+              title: title || 'Unknown Title',
+              artist: artist || 'Unknown Artist',
+              url: selectedValue,
+              duration: 0,
+              thumbnail: null,
+              _spotifyQuery: `${title} ${artist || ''}`.trim(),
+            };
+          } else {
+            // Fallback for any legacy YouTube URL values in cache
+            track = await youtube.getInfo(selectedValue);
+          }
+
+          if (!track) {
             return interaction.followUp({
               content: '❌ Could not load the selected track.',
               flags: MessageFlags.Ephemeral,
@@ -416,11 +433,11 @@ module.exports = {
             await queue.connect(voice, interaction.channel);
           }
 
-          await queue.enqueue([info], interaction.channel);
+          await queue.enqueue([track], interaction.channel);
 
           try {
             await interaction.editReply({
-              content: `🎶 Added **${info.title}** to queue!`,
+              content: `🎶 Added **${track.title}** — ${track.artist} to queue!`,
               embeds: [],
               components: [],
             });
