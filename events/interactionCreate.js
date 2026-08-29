@@ -16,6 +16,7 @@ const {
 } = require('discord.js');
 const { getQueue, getOrCreateQueue } = require('../lib/player');
 const { updatePanel, toggleLyrics } = require('../lib/panel');
+const { COLORS } = require('../lib/theme');
 const youtube = require('../lib/youtube');
 const db = require('../lib/db');
 
@@ -289,7 +290,7 @@ module.exports = {
                   playlists.map((p, i) => `**${i + 1}.** 📁 **${p.name}** — \`${p.tracks.length} tracks\``).join('\n') +
                   '\n\n*Select a playlist below to start playing:*'
                 )
-                .setColor(0x2b2d31);
+                .setColor(COLORS.BLACK);
 
               return interaction.reply({
                 embeds: [embed],

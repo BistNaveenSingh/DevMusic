@@ -4,6 +4,7 @@
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getQueue } = require('../lib/player');
+const { COLORS } = require('../lib/theme');
 
 const data = new SlashCommandBuilder()
   .setName('queue')
@@ -53,7 +54,7 @@ async function execute({ member, reply, options }) {
     })
     .setTitle(`📋 Track Queue (${q.tracks.length} Songs)`)
     .setDescription(lines.join('\n\n'))
-    .setColor(0x5865f2)
+    .setColor(COLORS.BLACK)
     .setFooter({
       text: `Page ${page + 1}/${totalPages} • Total Duration: ${msToTime(totalDurationMs)} • Vol: ${q.volume}%`,
     });

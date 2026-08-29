@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getQueue } = require('../lib/player');
 const { fetchLyrics } = require('../lib/lyrics');
+const { COLORS } = require('../lib/theme');
 
 const data = new SlashCommandBuilder()
   .setName('lyrics')
@@ -28,7 +29,7 @@ async function execute({ member, reply, options }) {
   }
 
   const embed = new EmbedBuilder()
-    .setColor(0xff7700)
+    .setColor(COLORS.BLACK)
     .setAuthor({
       name: 'DevMusic • LRCLIB Lyrics',
       iconURL: 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',

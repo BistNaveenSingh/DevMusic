@@ -21,6 +21,7 @@ const {
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
 } = require('discord.js');
+const { COLORS } = require('../lib/theme');
 const { getQueue, getOrCreateQueue } = require('../lib/player');
 const db = require('../lib/db');
 
@@ -163,7 +164,7 @@ async function execute({ member, channel, reply, options }) {
       const embed = new EmbedBuilder()
         .setTitle('📂 Your Cloud Playlists')
         .setDescription('Select a playlist below to start playing immediately:')
-        .setColor(0x5865f2);
+        .setColor(COLORS.BLACK);
 
       return reply({
         embeds: [embed],
@@ -201,7 +202,7 @@ async function execute({ member, channel, reply, options }) {
         })
         .setTitle(`📋 Saved Playlists (${playlists.length})`)
         .setDescription(lines.join('\n') + '\n\n*Choose a playlist below to load and play:*')
-        .setColor(0x13aa52)
+        .setColor(COLORS.BLACK)
         .setFooter({ text: 'DevMusic Cloud Database' });
 
       return reply({ embeds: [embed], components: [row] });
@@ -226,7 +227,7 @@ async function execute({ member, channel, reply, options }) {
         .setTitle(`📁 Playlist: ${name}`)
         .setDescription(lines.join('\n') + extra)
         .setFooter({ text: `${tracks.length} tracks • MongoDB` })
-        .setColor(0x5865f2);
+        .setColor(COLORS.BLACK);
 
       return reply({ embeds: [embed] });
     }

@@ -19,6 +19,7 @@ const {
 const youtube = require('../lib/youtube');
 const spotify = require('../lib/spotify');
 const { getOrCreateQueue } = require('../lib/player');
+const { COLORS } = require('../lib/theme');
 
 const data = new SlashCommandBuilder()
   .setName('play')
@@ -177,7 +178,7 @@ async function execute({ query, member, channel, reply }) {
 
     const embed = new EmbedBuilder()
       .setTitle('🎧 Spotify Playlist Loaded')
-      .setColor(0x1DB954) // Spotify green
+      .setColor(COLORS.BLACK)
       .setDescription(
         `✅ Queued **${resolved.length}** of **${total}** tracks from Spotify!\n` +
         `▶️ **Currently Playing:** ${queue.nowPlaying()?.title ?? resolved[0]?.title}\n\n` +
@@ -217,7 +218,7 @@ async function execute({ query, member, channel, reply }) {
 
     const embed = new EmbedBuilder()
       .setTitle('▶️ YouTube Playlist Loaded')
-      .setColor(0xFF0000)
+      .setColor(COLORS.BLACK)
       .setDescription(
         `✅ Queued **${ytTracks.length}** tracks from YouTube playlist!\n` +
         `▶️ **Currently Playing:** ${ytTracks[0].title}\n\n` +
@@ -278,7 +279,7 @@ async function execute({ query, member, channel, reply }) {
         .map((t, i) => `**${i + 1}.** [${t.title}](${t.url}) — \`${msToTime(t.duration)}\` (${t.artist})`)
         .join('\n\n') + '\n\n*Select a song from the dropdown below:*'
     )
-    .setColor(0xff0000)
+    .setColor(COLORS.BLACK)
     .setFooter({ text: `Requested by ${member.displayName || member.user.username}` });
 
   if (results[0]?.thumbnail) {

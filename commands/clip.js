@@ -4,6 +4,7 @@
 
 const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { getQueue } = require('../lib/player');
+const { COLORS } = require('../lib/theme');
 
 const data = new SlashCommandBuilder()
   .setName('clip')
@@ -22,7 +23,7 @@ async function execute({ member, reply }) {
     .setTitle(`🎬 ${track.title}`)
     .setURL(track.url)
     .setDescription(`👤 **Artist / Channel:** \`${track.artist}\`\n\nClick the button below to watch the full music video on YouTube.`)
-    .setColor(0x5865f2)
+    .setColor(COLORS.BLACK)
     .setFooter({ text: 'DevMusic Video Deck' });
 
   if (track.thumbnail) {
