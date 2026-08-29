@@ -5,6 +5,11 @@
 
 require('dotenv').config();
 
+// Prevent unhandled promise rejections from crashing the bot
+process.on('unhandledRejection', (error) => {
+  console.error('[Unhandled Rejection]:', error.message || error);
+});
+
 // Set ffmpeg path from ffmpeg-static before anything uses it
 const ffmpegPath = require('ffmpeg-static');
 process.env.FFMPEG_PATH = ffmpegPath;
