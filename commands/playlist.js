@@ -84,6 +84,24 @@ const data = new SlashCommandBuilder()
           .setAutocomplete(true)
           .setRequired(true)
       )
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('search')
+      .setDescription('Search for and play a specific track from a playlist')
+      .addStringOption(o =>
+        o
+          .setName('name')
+          .setDescription('Choose a playlist to search')
+          .setAutocomplete(true)
+          .setRequired(true)
+      )
+      .addStringOption(o =>
+        o
+          .setName('query')
+          .setDescription('Track name to search for (optional)')
+          .setRequired(false)
+      )
   );
 
 /** Autocomplete handler for Discord search */
@@ -246,6 +264,44 @@ async function execute({ member, channel, reply, options }) {
       const ok = await db.deletePlaylist(userId, name);
       if (!ok) return reply(`❌ No playlist named **${name}** found.`);
       return reply(`🗑️ Deleted playlist **${name}**.`);
+    }
+
+    case 'search': {
+      const name = options.name;
+      const query = options.query?.toLowerCase() || '';
+
+      const tracks = await db.showPlaylist(userId, name);
+      if (!tracks || tracks.length === 0) return reply(`❌ No playlist named **${name}** found.`);
+
+      const filtered = query
+        ? tracks.filter(t => t.title.toLowerCase().includes(query) || t.artist.toLowerCase().includes(query))
+        : tracks;
+
+      if (filtered.length === 0) {
+        return reply(`❌ No tracks matching "**${query}**" found in **${name}**.`);
+      }
+
+      const matchOptions = filtered.slice(0, 25).map(t => {
+        const originalIndex = tracks.findIndex(tr => tr.url === t.url);
+        return new StringSelectMenuOptionBuilder()
+          .setLabel(t.title.slice(0, 100))
+          .setDescription(t.artist.slice(0, 100))
+          .setValue(`${name.slice(0, 80)}::${originalIndex}`)
+          .setEmoji('▶️');
+      });
+
+      const selectMenu = new StringSelectMenuBuilder()
+        .setCustomId(`playlist_search_select:${userId}`)
+        .setPlaceholder('▶️ Choose a track to play…')
+        .addOptions(matchOptions);
+
+      const row = new ActionRowBuilder().addComponents(selectMenu);
+      const embed = new EmbedBuilder()
+        .setTitle(`🔍 Search results in ${name}`)
+        .setDescription(`Found **${filtered.length}** tracks.\n\n*Select a track below to play it and queue the rest of the playlist:*`)
+        .setColor(COLORS.BLACK);
+
+      return reply({ embeds: [embed], components: [row] });
     }
 
     default:

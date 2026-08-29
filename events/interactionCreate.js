@@ -430,6 +430,69 @@ module.exports = {
           return;
         }
 
+        // ─── Playlist Search Selection ───
+        if (interaction.customId.startsWith('playlist_search_select')) {
+          const [_, allowedUserId] = interaction.customId.split(':');
+          if (allowedUserId && interaction.user.id !== allowedUserId) {
+            return interaction.reply({
+              content: '❌ Only the person who searched can pick a track.',
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+
+          const value = interaction.values[0];
+          if (!value) return;
+
+          const [playlistName, indexStr] = value.split('::');
+          const startIndex = parseInt(indexStr, 10);
+
+          await interaction.deferUpdate().catch(() => {});
+
+          const voice = interaction.member?.voice?.channel;
+          if (!voice) {
+            return interaction.followUp({
+              content: '❌ Join a voice channel first!',
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+
+          const playlists = await db.listPlaylists(interaction.user.id);
+          const playlist = playlists.find(p => p.name.startsWith(playlistName));
+          
+          if (!playlist) {
+            return interaction.followUp({
+              content: `❌ Could not find playlist matching **${playlistName}**.`,
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+
+          const tracks = playlist.tracks.slice(startIndex);
+          if (!tracks || tracks.length === 0) {
+            return interaction.followUp({
+              content: `❌ Could not load tracks.`,
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+
+          const queue = getOrCreateQueue(interaction.guildId);
+          if (!queue.connection) {
+            await queue.connect(voice, interaction.channel);
+          }
+
+          await queue.enqueue(tracks, interaction.channel);
+
+          try {
+            await interaction.editReply({
+              content: `🎶 Playing **${tracks[0].title}** and queued the rest of **${playlist.name}**!`,
+              embeds: [],
+              components: [],
+            });
+          } catch (err) {
+            console.error('[search_select:editReply]', err.message);
+          }
+          return;
+        }
+
         // ─── Playlist Load Selection ───
         if (interaction.customId.startsWith('playlist_load_select')) {
           const [_, allowedUserId] = interaction.customId.split(':');
