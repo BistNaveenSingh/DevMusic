@@ -6,15 +6,19 @@
  *  - Spotify album URL    → load tracks → instant play first + progressive load rest
  *  - Spotify playlist URL → load tracks → instant play first + progressive load rest
  *  - YouTube URL          → play directly
- *  - Plain text search    → search Spotify/SoundCloud → play top result
+ *  - Plain text search    → search YouTube → show 5-result dropdown → user picks
  *
  * The initial "🔍 Searching..." message automatically disappears (is deleted)
- * once the task is completed and the track is playing or queued.
+ * once the task is completed. For text searches, it transforms into the results
+ * dropdown which expires in 30 s if no selection is made.
  */
 
 const {
   SlashCommandBuilder,
   EmbedBuilder,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
+  ActionRowBuilder,
 } = require('discord.js');
 const { AudioPlayerStatus } = require('@discordjs/voice');
 const youtube = require('../lib/youtube');
@@ -188,57 +192,51 @@ async function execute({ query, member, channel, reply, interaction }) {
     return;
   }
 
-  // ─── 4. Plain Text Search ─────────────────────────────────────────
-  let track = null;
-
-  // Search Spotify catalog first
+  // ─── 4. Plain Text Search → YouTube → Dropdown ───────────────────
+  let results;
   try {
-    const spotifyResults = await spotify.searchSpotify(query, 1);
-    if (spotifyResults && spotifyResults.length > 0) {
-      track = makeTrackFromSpotify(spotifyResults[0]);
-    }
+    results = await youtube.searchMany(query, 5);
   } catch (err) {
-    console.warn('[spotify:search:fallback]', err.message);
+    console.error('[youtube:search:error]', err.message);
+    results = [];
   }
 
-  // Fallback to SoundCloud/YouTube search if Spotify yielded nothing
-  if (!track) {
-    try {
-      const results = await youtube.searchMany(query, 1);
-      if (results && results.length > 0) {
-        track = results[0];
-      }
-    } catch (err) {
-      console.error('[youtube:search:error]', err.message);
-    }
-  }
-
-  if (!track) {
+  if (!results || results.length === 0) {
     await reply(`❌ No results found for **${query}**`);
     cleanupReply(5000);
     return;
   }
 
-  const queue = getOrCreateQueue(member.guild.id);
-  if (!queue.connection) {
-    await queue.connect(voice, channel);
-  }
+  // Build the select-menu options (YouTube URL as value)
+  const options = results.map(r =>
+    new StringSelectMenuOptionBuilder()
+      .setLabel(r.title.substring(0, 100))
+      .setDescription((r.artist || 'YouTube').substring(0, 100))
+      .setValue(r.url)
+  );
 
-  const wasPlaying =
-    (queue.player.state.status === AudioPlayerStatus.Playing ||
-     queue.player.state.status === AudioPlayerStatus.Buffering ||
-     queue.player.state.status === AudioPlayerStatus.Paused) &&
-    queue.nowPlaying();
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(`play_search_select:${interaction?.user?.id ?? '0'}`)
+    .setPlaceholder('🎵 Choose a track…')
+    .addOptions(options);
 
-  await queue.enqueue([track], channel);
+  const row = new ActionRowBuilder().addComponents(menu);
 
-  if (!wasPlaying) {
-    // Started playing right away: "🔍 Searching..." message disappears immediately!
-    await cleanupReply();
+  const embed = new EmbedBuilder()
+    .setTitle(`🔍 Results for "${query}"`)
+    .setColor(COLORS.BLACK)
+    .setDescription(
+      results.map((r, i) => `**${i + 1}.** ${r.title} — ${r.artist || 'YouTube'}`).join('\n')
+    )
+    .setFooter({ text: 'Pick a track from the menu below • expires in 30 s' });
+
+  // Transform the "🔍 Searching..." reply into the results dropdown
+  if (interaction) {
+    await interaction.editReply({ content: ' ', embeds: [embed], components: [row] });
+    // Auto-expire the dropdown after 30 seconds if nobody picks
+    setTimeout(() => interaction.deleteReply().catch(() => {}), 30_000);
   } else {
-    // Already playing something: update to queued notification and disappear after 3 seconds
-    await reply(`🎶 Queued **${track.title}** — ${track.artist}`);
-    cleanupReply(3000);
+    await reply({ embeds: [embed], components: [row] });
   }
 }
 
