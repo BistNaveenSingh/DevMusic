@@ -1,22 +1,22 @@
-﻿/**
- * /play <query> — play a track, album, or playlist from Spotify only.
+/**
+ * /play <query> — play a track, album, playlist, or search by name.
  *
  * Accepts:
- *  - Spotify track URL   → extract metadata → search SoundCloud via yt-dlp → play
- *  - Spotify album URL   → load all tracks → instant play first + progressive load rest
- *  - Spotify playlist URL → load all tracks → instant play first + progressive load rest
- *  - Plain text search   → search Spotify catalog → show dropdown of results
+ *  - Spotify track URL    → extract metadata → play
+ *  - Spotify album URL    → load tracks → instant play first + progressive load rest
+ *  - Spotify playlist URL → load tracks → instant play first + progressive load rest
+ *  - YouTube URL          → play directly
+ *  - Plain text search    → search Spotify/SoundCloud → play top result
  *
- * YouTube URLs and direct text searches are no longer supported.
+ * The initial "🔍 Searching..." message automatically disappears (is deleted)
+ * once the task is completed and the track is playing or queued.
  */
 
 const {
   SlashCommandBuilder,
-  ActionRowBuilder,
-  StringSelectMenuBuilder,
-  StringSelectMenuOptionBuilder,
   EmbedBuilder,
 } = require('discord.js');
+const { AudioPlayerStatus } = require('@discordjs/voice');
 const youtube = require('../lib/youtube');
 const spotify = require('../lib/spotify');
 const { getOrCreateQueue } = require('../lib/player');
@@ -24,56 +24,66 @@ const { COLORS } = require('../lib/theme');
 
 const data = new SlashCommandBuilder()
   .setName('play')
-  .setDescription('Play a Spotify track, album, or playlist')
+  .setDescription('Play a Spotify/YouTube track, album, playlist, or song name')
   .addStringOption(opt =>
     opt
       .setName('query')
-      .setDescription('Spotify track/album/playlist URL, or song name to search on Spotify')
+      .setDescription('Song name, artist, Spotify link, or YouTube link')
       .setRequired(true)
   );
 
-function msToTime(ms) {
-  if (!ms || ms <= 0) return '??:??';
-  const s = Math.floor(ms / 1000);
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${m}:${sec.toString().padStart(2, '0')}`;
-}
-
 /**
  * Convert a Spotify track { title, artist } into a streamable track object
- * by searching SoundCloud via yt-dlp.
+ * by searching SoundCloud via yt-dlp at stream time.
  */
 function makeTrackFromSpotify(sp) {
   return {
     title: sp.title,
     artist: sp.artist || 'Unknown Artist',
-    url: `spotify:search:${sp.title} ${sp.artist}`, // Virtual URL — resolved at stream time
+    url: `spotify:search:${sp.title} ${sp.artist}`,
     duration: sp.duration_ms || 0,
     thumbnail: sp.thumbnail || null,
-    // Store clean search query so createAudioStream can build it properly
     _spotifyQuery: `${sp.title} ${sp.artist}`,
   };
 }
 
-async function execute({ query, member, channel, reply }) {
+async function execute({ query, member, channel, reply, interaction }) {
   const voice = member.voice?.channel;
-  if (!voice) return reply('❌ Join a voice channel first!');
+  if (!voice) {
+    await reply('❌ Join a voice channel first!');
+    if (interaction) setTimeout(() => interaction.deleteReply().catch(() => {}), 5000);
+    return;
+  }
 
-  // ─── Spotify URL ─────────────────────────────────────────────────
+  // Safe helper to delete the interaction reply after the task is done
+  const cleanupReply = async (delayMs = 0) => {
+    if (!interaction) return;
+    if (delayMs > 0) {
+      setTimeout(() => interaction.deleteReply().catch(() => {}), delayMs);
+    } else {
+      await interaction.deleteReply().catch(() => {});
+    }
+  };
+
+  // ─── 1. Send Searching Status Message ───
+  await reply('🔍 Searching...');
+
+  // ─── 2. Spotify URL ───────────────────────────────────────────────
   if (spotify.isSpotifyUrl(query)) {
-    await reply('🎧 Fetching Spotify metadata…');
-
     let spotifyTracks;
     try {
       spotifyTracks = await spotify.getSpotifyTracks(query);
     } catch (err) {
       console.error('[spotify:play]', err.message);
-      return reply('❌ Could not load that Spotify URL. Make sure it\'s a public playlist, album, or track.');
+      await reply('❌ Could not load that Spotify URL. Make sure it\'s a public playlist, album, or track.');
+      cleanupReply(5000);
+      return;
     }
 
     if (!spotifyTracks || spotifyTracks.length === 0) {
-      return reply('❌ No tracks found in that Spotify link.');
+      await reply('❌ No tracks found in that Spotify link.');
+      cleanupReply(5000);
+      return;
     }
 
     const queue = getOrCreateQueue(member.guild.id);
@@ -84,8 +94,23 @@ async function execute({ query, member, channel, reply }) {
     // ── Single Track ──
     if (spotifyTracks.length === 1) {
       const track = makeTrackFromSpotify(spotifyTracks[0]);
+      const wasPlaying =
+        (queue.player.state.status === AudioPlayerStatus.Playing ||
+         queue.player.state.status === AudioPlayerStatus.Buffering ||
+         queue.player.state.status === AudioPlayerStatus.Paused) &&
+        queue.nowPlaying();
+
       await queue.enqueue([track], channel);
-      return reply(`🎶 Queued **${track.title}** — ${track.artist}`);
+
+      if (!wasPlaying) {
+        // Started playing immediately: search message disappears
+        await cleanupReply();
+      } else {
+        // Was already playing: notify it was queued and disappear after 3 seconds
+        await reply(`🎶 Queued **${track.title}** — ${track.artist}`);
+        cleanupReply(3000);
+      }
+      return;
     }
 
     // ── Playlist / Album ──
@@ -97,7 +122,6 @@ async function execute({ query, member, channel, reply }) {
       statusMsg = await channel.send(`🔍 Loading **${total}** tracks from Spotify…`);
     } catch {}
 
-    // Enqueue all tracks immediately as "virtual" Spotify tracks
     const allTracks = spotifyTracks.map(makeTrackFromSpotify);
 
     // Start playing the first one right away
@@ -105,6 +129,9 @@ async function execute({ query, member, channel, reply }) {
     try {
       await statusMsg?.edit(`▶️ **Now Playing:** ${allTracks[0].title}\n🔄 Loading remaining **${total - 1}** tracks…`);
     } catch {}
+
+    // Delete the initial search interaction message
+    await cleanupReply();
 
     // Enqueue rest in chunks so the bot starts playing immediately
     const CHUNK = 10;
@@ -130,56 +157,89 @@ async function execute({ query, member, channel, reply }) {
     return channel.send({ embeds: [embed] });
   }
 
-  // ─── Plain Text Search → Spotify Catalog ─────────────────────────
-  await reply('🔍 Searching Spotify…');
+  // ─── 3. Direct YouTube URL ────────────────────────────────────────
+  if (youtube.YOUTUBE_RE.test(query)) {
+    const info = await youtube.getInfo(query);
+    if (!info) {
+      await reply('❌ Could not load that YouTube URL.');
+      cleanupReply(5000);
+      return;
+    }
 
-  let spotifyResults;
+    const queue = getOrCreateQueue(member.guild.id);
+    if (!queue.connection) {
+      await queue.connect(voice, channel);
+    }
+
+    const wasPlaying =
+      (queue.player.state.status === AudioPlayerStatus.Playing ||
+       queue.player.state.status === AudioPlayerStatus.Buffering ||
+       queue.player.state.status === AudioPlayerStatus.Paused) &&
+      queue.nowPlaying();
+
+    await queue.enqueue([info], channel);
+
+    if (!wasPlaying) {
+      await cleanupReply();
+    } else {
+      await reply(`🎶 Queued **${info.title}**`);
+      cleanupReply(3000);
+    }
+    return;
+  }
+
+  // ─── 4. Plain Text Search ─────────────────────────────────────────
+  let track = null;
+
+  // Search Spotify catalog first
   try {
-    // Use the Spotify API to search the catalog
-    spotifyResults = await spotify.searchSpotify(query, 5);
+    const spotifyResults = await spotify.searchSpotify(query, 1);
+    if (spotifyResults && spotifyResults.length > 0) {
+      track = makeTrackFromSpotify(spotifyResults[0]);
+    }
   } catch (err) {
-    console.error('[spotify:search]', err.message);
-    return reply('❌ Spotify search failed. Please try a Spotify URL directly.');
+    console.warn('[spotify:search:fallback]', err.message);
   }
 
-  if (!spotifyResults || spotifyResults.length === 0) {
-    return reply(`❌ No Spotify results found for **${query}**`);
+  // Fallback to SoundCloud/YouTube search if Spotify yielded nothing
+  if (!track) {
+    try {
+      const results = await youtube.searchMany(query, 1);
+      if (results && results.length > 0) {
+        track = results[0];
+      }
+    } catch (err) {
+      console.error('[youtube:search:error]', err.message);
+    }
   }
 
-  const selectMenu = new StringSelectMenuBuilder()
-    .setCustomId(`play_search_select:${member.id}`)
-    .setPlaceholder('🎵 Choose a track to play…')
-    .addOptions(
-      spotifyResults.map((track, i) => {
-        const durationStr = msToTime(track.duration_ms);
-        const label = `${i + 1}. ${track.title}`.slice(0, 100);
-        const description = `${track.artist} · ${durationStr}`.slice(0, 100);
-        // Value encodes a virtual spotify-search URL
-        return new StringSelectMenuOptionBuilder()
-          .setLabel(label)
-          .setDescription(description)
-          .setValue(`spotify:track:${track.title}|||${track.artist}`)
-          .setEmoji('▶️');
-      })
-    );
-
-  const row = new ActionRowBuilder().addComponents(selectMenu);
-
-  const embed = new EmbedBuilder()
-    .setTitle(`🔎 Spotify results for "${query}"`)
-    .setDescription(
-      spotifyResults
-        .map((t, i) => `**${i + 1}.** ${t.title} — \`${msToTime(t.duration_ms)}\` (${t.artist})`)
-        .join('\n\n') + '\n\n*Select a song from the dropdown below:*'
-    )
-    .setColor(COLORS.BLACK)
-    .setFooter({ text: `Requested by ${member.displayName || member.user.username}` });
-
-  if (spotifyResults[0]?.thumbnail) {
-    embed.setThumbnail(spotifyResults[0].thumbnail);
+  if (!track) {
+    await reply(`❌ No results found for **${query}**`);
+    cleanupReply(5000);
+    return;
   }
 
-  return reply({ embeds: [embed], components: [row] });
+  const queue = getOrCreateQueue(member.guild.id);
+  if (!queue.connection) {
+    await queue.connect(voice, channel);
+  }
+
+  const wasPlaying =
+    (queue.player.state.status === AudioPlayerStatus.Playing ||
+     queue.player.state.status === AudioPlayerStatus.Buffering ||
+     queue.player.state.status === AudioPlayerStatus.Paused) &&
+    queue.nowPlaying();
+
+  await queue.enqueue([track], channel);
+
+  if (!wasPlaying) {
+    // Started playing right away: "🔍 Searching..." message disappears immediately!
+    await cleanupReply();
+  } else {
+    // Already playing something: update to queued notification and disappear after 3 seconds
+    await reply(`🎶 Queued **${track.title}** — ${track.artist}`);
+    cleanupReply(3000);
+  }
 }
 
 module.exports = { data, execute };

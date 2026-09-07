@@ -141,14 +141,14 @@ module.exports = {
 
         // Trace: reply() → interaction.editReply()
         const replyFn = async (content) => {
-          if (hasReplied) return; // prevent double-reply
           console.log(`[slash:reply:before] reply() called for /${interaction.commandName}`);
           const payload = typeof content === 'string' ? { content } : content;
 
           // Use editReply when:
           //  a) discord.js confirmed deferred/replied, OR
-          //  b) deferReply() threw but Discord may have processed it anyway (race: 10062→40060)
-          if (interaction.deferred || interaction.replied || deferFailed) {
+          //  b) deferReply() threw but Discord may have processed it anyway (race: 10062→40060), OR
+          //  c) already replied previously (allowing status message updates)
+          if (interaction.deferred || interaction.replied || hasReplied || deferFailed) {
             console.log(
               `[slash:editReply:before] Calling interaction.editReply() for /${interaction.commandName}... [deferred=${interaction.deferred}, replied=${interaction.replied}, deferFailed=${deferFailed}]`
             );
@@ -441,6 +441,9 @@ module.exports = {
               embeds: [],
               components: [],
             });
+            setTimeout(() => {
+              interaction.deleteReply().catch(() => {});
+            }, 3000);
           } catch (err) {
             console.error('[search:editReply]', err.message);
           }
@@ -504,6 +507,9 @@ module.exports = {
               embeds: [],
               components: [],
             });
+            setTimeout(() => {
+              interaction.deleteReply().catch(() => {});
+            }, 3000);
           } catch (err) {
             console.error('[search_select:editReply]', err.message);
           }
@@ -554,6 +560,9 @@ module.exports = {
               embeds: [],
               components: [],
             });
+            setTimeout(() => {
+              interaction.deleteReply().catch(() => {});
+            }, 3000);
           } catch (err) {
             console.error('[playlist:editReply]', err.message);
           }
