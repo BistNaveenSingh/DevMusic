@@ -65,21 +65,7 @@ for (const file of fs.readdirSync(eventsDir).filter(f => f.endsWith('.js'))) {
 
 // ─── Boot & Login ───
 async function start() {
-  // Connect to MongoDB
-  await connectDB();
-
-  // Auto-register slash commands with Discord REST API on startup
-  await deployCommands();
-
-  const token = process.env.DISCORD_TOKEN;
-  if (!token) {
-    console.error('❌ No DISCORD_TOKEN found in .env');
-    process.exit(1);
-  }
-
-  client.login(token);
-
-  // Start dummy HTTP server for Render's port check / health check
+  // Start dummy HTTP server for Render's port check / health check immediately
   const http = require('http');
   const port = process.env.PORT || 3000;
   const healthServer = http.createServer((req, res) => {
@@ -96,6 +82,21 @@ async function start() {
   healthServer.listen(port, () => {
     console.log(`📡 Render Port Binder: Listening on port ${port}`);
   });
+
+  // Connect to MongoDB
+  await connectDB();
+
+  // Auto-register slash commands with Discord REST API on startup
+  // Note: This can hit rate limits and delay startup if done too often.
+  await deployCommands();
+
+  const token = process.env.DISCORD_TOKEN;
+  if (!token) {
+    console.error('❌ No DISCORD_TOKEN found in .env');
+    process.exit(1);
+  }
+
+  client.login(token);
 }
 
 start();
