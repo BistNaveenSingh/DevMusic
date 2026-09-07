@@ -209,13 +209,19 @@ async function execute({ query, member, channel, reply, interaction }) {
     return;
   }
 
-  // Build the select-menu options (YouTube URL as value)
-  const options = results.map(r =>
-    new StringSelectMenuOptionBuilder()
+  // Build the select-menu options (encoded value to bypass rate-limited metadata fetching)
+  const options = results.map(r => {
+    let value = r.url;
+    const match = r.url.match(youtube.YOUTUBE_RE);
+    if (match) {
+      const vid = match[1];
+      value = `yt:${vid}|||${r.title}`;
+    }
+    return new StringSelectMenuOptionBuilder()
       .setLabel(r.title.substring(0, 100))
       .setDescription((r.artist || 'YouTube').substring(0, 100))
-      .setValue(r.url)
-  );
+      .setValue(value.substring(0, 100));
+  });
 
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`play_search_select:${interaction?.user?.id ?? '0'}`)

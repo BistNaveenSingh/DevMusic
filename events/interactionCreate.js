@@ -396,6 +396,17 @@ module.exports = {
               thumbnail: null,
               _spotifyQuery: `${title} ${artist || ''}`.trim(),
             };
+          } else if (selectedValue.startsWith('yt:')) {
+            const payload = selectedValue.substring(3);
+            const [videoId, ...titleParts] = payload.split('|||');
+            const title = titleParts.join('|||');
+            track = {
+              title: title || 'Unknown Title',
+              artist: 'YouTube',
+              url: `https://www.youtube.com/watch?v=${videoId}`,
+              duration: 0,
+              thumbnail: null,
+            };
           } else {
             // Fallback for any legacy YouTube URL values in cache
             track = await youtube.getInfo(selectedValue);
