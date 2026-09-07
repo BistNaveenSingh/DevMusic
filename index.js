@@ -7,7 +7,10 @@ require('dotenv').config();
 
 // Prevent unhandled promise rejections from crashing the bot
 process.on('unhandledRejection', (error) => {
-  console.error('[Unhandled Rejection]:', error.message || error);
+  console.error('[Unhandled Rejection]:', error?.message || error);
+});
+process.on('uncaughtException', (error) => {
+  console.error('[Uncaught Exception]:', error?.message || error);
 });
 
 // Set ffmpeg path from ffmpeg-static before anything uses it
@@ -31,6 +34,10 @@ const client = new Client({
     timeout: 30000,
     retries: 2,
   },
+});
+
+client.on('error', error => {
+  console.error('[Discord Client Error]:', error?.message || error);
 });
 
 // ─── Load commands ───

@@ -61,21 +61,18 @@ module.exports = {
         if (interaction.customId === 'modal_create_playlist_add') {
           const playlistName = interaction.fields.getTextInputValue('playlist_name_input').trim();
           if (!playlistName) {
-            return interaction.reply({ content: '❌ Playlist name cannot be empty.', flags: MessageFlags.Ephemeral });
+            return interaction.reply({}).catch(() => {});
           }
 
           const q = getQueue(interaction.guildId);
           const track = q?.nowPlaying();
           if (!track) {
-            return interaction.reply({ content: '❌ Nothing is playing right now.', flags: MessageFlags.Ephemeral });
+            return interaction.reply({}).catch(() => {});
           }
 
           await db.addToPlaylist(interaction.user.id, playlistName, track);
 
-          return interaction.reply({
-            content: `✅ Created playlist **${playlistName}** and added **${track.title}**!`,
-            flags: MessageFlags.Ephemeral,
-          });
+          return interaction.reply({}).catch(() => {});
         }
       }
 
@@ -264,10 +261,7 @@ module.exports = {
             case 'filter_playlists': {
               const playlists = await db.listPlaylists(interaction.user.id);
               if (!playlists || playlists.length === 0) {
-                return interaction.reply({
-                  content: '📭 You have no saved playlists yet.\nUse `/playlist save <name>` or select **Add to Playlist** to create one!',
-                  flags: MessageFlags.Ephemeral,
-                });
+                return interaction.reply({}).catch(() => {});
               }
 
               const selectMenu = new StringSelectMenuBuilder()
@@ -292,16 +286,12 @@ module.exports = {
                 )
                 .setColor(COLORS.BLACK);
 
-              return interaction.reply({
-                embeds: [embed],
-                components: [row],
-                flags: MessageFlags.Ephemeral,
-              });
+              return interaction.reply({}).catch(() => {});
             }
 
             case 'filter_add_playlist': {
               if (!q || !q.nowPlaying()) {
-                return interaction.reply({ content: '❌ Nothing is playing right now.', flags: MessageFlags.Ephemeral });
+                return interaction.reply({}).catch(() => {});
               }
 
               const track = q.nowPlaying();
@@ -337,20 +327,13 @@ module.exports = {
                 );
 
               const row = new ActionRowBuilder().addComponents(selectMenu);
-              return interaction.reply({
-                content: `Save **${track.title}** to which playlist?`,
-                components: [row],
-                flags: MessageFlags.Ephemeral,
-              });
+              return interaction.reply({}).catch(() => {});
             }
 
             case 'filter_watch': {
               const track = q?.nowPlaying();
               const url = track?.url || 'https://music.youtube.com';
-              return interaction.reply({
-                content: `📺 **Watch:** ${url}`,
-                flags: MessageFlags.Ephemeral,
-              });
+              return interaction.reply({}).catch(() => {});
             }
 
             case 'filter_prev': {
@@ -384,10 +367,7 @@ module.exports = {
         if (interaction.customId.startsWith('play_search_select')) {
           const [_, allowedUserId] = interaction.customId.split(':');
           if (allowedUserId && interaction.user.id !== allowedUserId) {
-            return interaction.reply({
-              content: '❌ Only the person who searched can pick a track.',
-              flags: MessageFlags.Ephemeral,
-            });
+            return interaction.reply({}).catch(() => {});
           }
 
           const selectedValue = interaction.values[0];
@@ -454,10 +434,7 @@ module.exports = {
         if (interaction.customId.startsWith('playlist_search_select')) {
           const [_, allowedUserId] = interaction.customId.split(':');
           if (allowedUserId && interaction.user.id !== allowedUserId) {
-            return interaction.reply({
-              content: '❌ Only the person who searched can pick a track.',
-              flags: MessageFlags.Ephemeral,
-            });
+            return interaction.reply({}).catch(() => {});
           }
 
           const value = interaction.values[0];
@@ -520,10 +497,7 @@ module.exports = {
         if (interaction.customId.startsWith('playlist_load_select')) {
           const [_, allowedUserId] = interaction.customId.split(':');
           if (allowedUserId && interaction.user.id !== allowedUserId) {
-            return interaction.reply({
-              content: '❌ Only the playlist owner can load this playlist.',
-              flags: MessageFlags.Ephemeral,
-            });
+            return interaction.reply({}).catch(() => {});
           }
 
           const playlistName = interaction.values[0];
@@ -576,15 +550,12 @@ module.exports = {
           const track = q?.nowPlaying();
 
           if (!track) {
-            return interaction.reply({ content: '❌ Nothing is playing right now.', flags: MessageFlags.Ephemeral });
+            return interaction.reply({}).catch(() => {});
           }
 
           await db.addToPlaylist(interaction.user.id, selectedPlaylist, track);
 
-          return interaction.reply({
-            content: `❤️ Added **${track.title}** to playlist **${selectedPlaylist}**!`,
-            flags: MessageFlags.Ephemeral,
-          });
+          return interaction.reply({}).catch(() => {});
         }
       }
 
@@ -594,10 +565,7 @@ module.exports = {
         const q = getQueue(interaction.guildId);
 
         if (!q) {
-          return interaction.reply({
-            content: '❌ Nothing is playing in this server right now.',
-            flags: MessageFlags.Ephemeral,
-          });
+          return interaction.reply({}).catch(() => {});
         }
 
         await interaction.deferUpdate().catch(() => {});

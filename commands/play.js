@@ -158,7 +158,9 @@ async function execute({ query, member, channel, reply, interaction }) {
       .setFooter({ text: `Requested by ${member.displayName || member.user.username}` })
       .setTimestamp();
 
-    return channel.send({ embeds: [embed] });
+    const summaryMsg = await channel.send({ embeds: [embed] });
+    queue.trackMessage(summaryMsg);
+    return;
   }
 
   // ─── 3. Direct YouTube URL ────────────────────────────────────────
