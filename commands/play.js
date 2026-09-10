@@ -40,13 +40,14 @@ const data = new SlashCommandBuilder()
  * Convert a Spotify track { title, artist } into a streamable track object
  * by searching SoundCloud via yt-dlp at stream time.
  */
-function makeTrackFromSpotify(sp) {
+function makeTrackFromSpotify(sp, requester = 'User') {
   return {
     title: sp.title,
     artist: sp.artist || 'Unknown Artist',
     url: `spotify:search:${sp.title} ${sp.artist}`,
     duration: sp.duration_ms || 0,
     thumbnail: sp.thumbnail || null,
+    requestedBy: requester,
     _spotifyQuery: `${sp.title} ${sp.artist}`,
   };
 }
@@ -131,9 +132,11 @@ async function execute({ query, member, channel, reply, interaction }) {
       await queue.connect(voice, channel);
     }
 
+    const requesterName = member.displayName || member.user.username;
+
     // ── Single Track ──
     if (spotifyTracks.length === 1) {
-      const track = makeTrackFromSpotify(spotifyTracks[0]);
+      const track = makeTrackFromSpotify(spotifyTracks[0], requesterName);
       const wasPlaying =
         (queue.player.state.status === AudioPlayerStatus.Playing ||
          queue.player.state.status === AudioPlayerStatus.Buffering ||
@@ -161,7 +164,7 @@ async function execute({ query, member, channel, reply, interaction }) {
       statusMsg = await channel.send(`🔍 Loading **${total}** tracks from Spotify…`);
     } catch {}
 
-    const allTracks = spotifyTracks.map(makeTrackFromSpotify);
+    const allTracks = spotifyTracks.map(t => makeTrackFromSpotify(t, requesterName));
 
     // Start playing the first one right away
     await queue.enqueue([allTracks[0]], channel);
@@ -193,7 +196,7 @@ async function execute({ query, member, channel, reply, interaction }) {
         allTracks.slice(0, 10).map((t, i) => `\`${i + 1}.\` **${t.title}** — \`${t.artist}\``).join('\n') +
         (total > 10 ? `\n\n*… and **${total - 10}** more tracks in queue*` : '')
       )
-      .setFooter({ text: `Requested by ${member.displayName || member.user.username} • Use /queue to view all` })
+      .setFooter({ text: `Requested by ${requesterName} • Use /queue to view all` })
       .setTimestamp();
 
     const summaryMsg = await channel.send({ embeds: [embed] });
@@ -209,6 +212,8 @@ async function execute({ query, member, channel, reply, interaction }) {
       cleanupReply(5000);
       return;
     }
+
+    info.requestedBy = member.displayName || member.user.username;
 
     const queue = getOrCreateQueue(member.guild.id);
     if (!queue.connection) {

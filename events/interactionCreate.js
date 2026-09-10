@@ -501,6 +501,7 @@ module.exports = {
               url: selectedValue,
               duration: 0,
               thumbnail: null,
+              requestedBy: interaction.member?.displayName || interaction.user.username,
               _spotifyQuery: `${title} ${artist || ''}`.trim(),
             };
           } else if (selectedValue.startsWith('yt:')) {
@@ -512,11 +513,15 @@ module.exports = {
               artist: 'YouTube',
               url: `https://www.youtube.com/watch?v=${videoId}`,
               duration: 0,
-              thumbnail: null,
+              thumbnail: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null,
+              requestedBy: interaction.member?.displayName || interaction.user.username,
             };
           } else {
             // Fallback for any legacy YouTube URL values in cache
             track = await youtube.getInfo(selectedValue);
+            if (track) {
+              track.requestedBy = interaction.member?.displayName || interaction.user.username;
+            }
           }
 
           if (!track) {
