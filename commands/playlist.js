@@ -186,6 +186,13 @@ async function execute({ member, channel, reply, options }) {
 
         const q = getOrCreateQueue(member.guild.id);
         if (!q.connection) await q.connect(voice, channel);
+
+        const requesterName = member.displayName || member.user?.username || 'User';
+        for (const t of tracks) {
+          t.requestedBy = requesterName;
+          t.playlistName = name;
+        }
+
         await q.enqueue(tracks, channel);
         return reply(`🎶 Loaded playlist **${name}** (${tracks.length} tracks)`);
       }

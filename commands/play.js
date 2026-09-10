@@ -150,7 +150,8 @@ async function execute({ query, member, channel, reply, interaction }) {
       } else {
         await cleanupReply();
         const queuedCard = buildAddedToQueueEmbed(track, queue.tracks.length);
-        await channel.send({ embeds: [queuedCard] });
+        const qMsg = await channel.send({ embeds: [queuedCard] }).catch(() => {});
+        if (qMsg) setTimeout(() => qMsg.delete().catch(() => {}), 10000);
       }
       return;
     }
@@ -199,8 +200,11 @@ async function execute({ query, member, channel, reply, interaction }) {
       .setFooter({ text: `Requested by ${requesterName} • Use /queue to view all` })
       .setTimestamp();
 
-    const summaryMsg = await channel.send({ embeds: [embed] });
-    queue.trackMessage(summaryMsg);
+    const summaryMsg = await channel.send({ embeds: [embed] }).catch(() => {});
+    if (summaryMsg) {
+      queue.trackMessage(summaryMsg);
+      setTimeout(() => summaryMsg.delete().catch(() => {}), 10000);
+    }
     return;
   }
 
@@ -233,7 +237,8 @@ async function execute({ query, member, channel, reply, interaction }) {
     } else {
       await cleanupReply();
       const queuedCard = buildAddedToQueueEmbed(info, queue.tracks.length);
-      await channel.send({ embeds: [queuedCard] });
+      const qMsg = await channel.send({ embeds: [queuedCard] }).catch(() => {});
+      if (qMsg) setTimeout(() => qMsg.delete().catch(() => {}), 10000);
     }
     return;
   }

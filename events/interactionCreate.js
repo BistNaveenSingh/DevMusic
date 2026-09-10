@@ -649,6 +649,12 @@ module.exports = {
             await queue.connect(voice, interaction.channel);
           }
 
+          const requesterName = interaction.member?.displayName || interaction.user?.username || 'User';
+          for (const t of tracks) {
+            t.requestedBy = requesterName;
+            t.playlistName = playlistName;
+          }
+
           await queue.enqueue(tracks, interaction.channel);
 
           try {

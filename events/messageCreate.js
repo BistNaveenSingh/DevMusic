@@ -111,14 +111,20 @@ module.exports = {
     if (resolvedCmd === 'play') {
       const query = args.join(' ').trim();
       if (!query) {
-        return message.reply(`❌ **Usage:** \`${activePrefix}play <song name or link>\` (or \`${activePrefix}p <query>\`)`).catch(() => {});
+        const usageMsg = await message.reply(`❌ **Usage:** \`${activePrefix}play <song name or link>\` (or \`${activePrefix}p <query>\`)`).catch(() => {});
+        if (usageMsg) setTimeout(() => usageMsg.delete().catch(() => {}), 10000);
+        setTimeout(() => message.delete().catch(() => {}), 10000);
+        return;
       }
       opts.query = query;
     } else if (resolvedCmd === 'volume') {
       if (args.length === 0) {
         const q = getQueue(message.guild.id);
         const cur = q ? q.volume : 100;
-        return message.reply(`🔊 Current volume is **${cur}%**. Change it with: \`${activePrefix}volume <0-200>\` (or \`${activePrefix}vol <0-200>\`)`).catch(() => {});
+        const volMsg = await message.reply(`🔊 Current volume is **${cur}%**. Change it with: \`${activePrefix}volume <0-200>\` (or \`${activePrefix}vol <0-200>\`)`).catch(() => {});
+        if (volMsg) setTimeout(() => volMsg.delete().catch(() => {}), 10000);
+        setTimeout(() => message.delete().catch(() => {}), 10000);
+        return;
       }
       opts.level = parseInt(args[0], 10) || 100;
     } else if (resolvedCmd === 'queue') {
@@ -175,15 +181,31 @@ module.exports = {
     }
 
     let initialMessage = null;
-    const replyFn = async (content) => {
+    const replyFn = async (content, replyOpts = {}) => {
       try {
         const payload = typeof content === 'string' ? { content } : content;
+        let sent;
         if (!initialMessage) {
-          initialMessage = await message.reply(payload);
-          return initialMessage;
+          sent = await message.reply(payload);
+          initialMessage = sent;
         } else {
-          return await message.channel.send(payload);
+          sent = await message.channel.send(payload);
         }
+
+        // Auto-delete feedback messages after 10 seconds to keep chat pristine
+        // (exempting help manual, full paginated queue, and interactive dropdowns)
+        const hasComponents = Boolean(payload.components && payload.components.length > 0);
+        const isExempt = resolvedCmd === 'help' || resolvedCmd === 'queue' || hasComponents || replyOpts.persist;
+        if (!isExempt && sent && typeof sent.delete === 'function') {
+          setTimeout(() => {
+            sent.delete().catch(() => {});
+          }, 10000);
+          setTimeout(() => {
+            message.delete().catch(() => {});
+          }, 10000);
+        }
+
+        return sent;
       } catch (err) {
         console.error('[prefix:reply]', err.message);
       }
