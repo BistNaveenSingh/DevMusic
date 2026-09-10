@@ -161,9 +161,22 @@ async function execute({ member, channel, reply, options }) {
     }
 
     case 'load': {
-      const name = options.name;
+      let name = options.name;
+      const isIndex = options.index !== undefined || (name && /^\d+$/.test(name.trim()));
 
-      // If user provided a name directly or picked via autocomplete
+      if (isIndex) {
+        const idx = options.index !== undefined ? options.index : parseInt(name.trim(), 10);
+        const playlists = await db.listPlaylists(userId);
+        if (!playlists || playlists.length === 0) {
+          return reply('📭 You have no saved playlists yet. Use `m!playlist save <name>` while listening to create one!');
+        }
+        if (idx < 1 || idx > playlists.length) {
+          return reply(`❌ Playlist **#${idx}** not found. You have **${playlists.length}** saved playlist(s). Type \`m!pl list\` to see them.`);
+        }
+        name = playlists[idx - 1].name;
+      }
+
+      // If user provided a name directly or resolved via index/autocomplete
       if (name) {
         const tracks = await db.loadPlaylist(userId, name);
         if (!tracks || tracks.length === 0) return reply(`❌ No playlist named **${name}** found.`);
@@ -247,6 +260,14 @@ async function execute({ member, channel, reply, options }) {
     case 'show': {
       let name = options.name;
 
+      if (options.index !== undefined || (name && /^\d+$/.test(name.trim()))) {
+        const idx = options.index !== undefined ? options.index : parseInt(name.trim(), 10);
+        const playlists = await db.listPlaylists(userId);
+        if (playlists && playlists[idx - 1]) {
+          name = playlists[idx - 1].name;
+        }
+      }
+
       if (!name) {
         const playlists = await db.listPlaylists(userId);
         if (!playlists || playlists.length === 0) return reply('📭 You have no saved playlists.');
@@ -278,7 +299,14 @@ async function execute({ member, channel, reply, options }) {
     }
 
     case 'delete': {
-      const name = options.name;
+      let name = options.name;
+      if (options.index !== undefined || (name && /^\d+$/.test(name.trim()))) {
+        const idx = options.index !== undefined ? options.index : parseInt(name.trim(), 10);
+        const playlists = await db.listPlaylists(userId);
+        if (playlists && playlists[idx - 1]) {
+          name = playlists[idx - 1].name;
+        }
+      }
       const ok = await db.deletePlaylist(userId, name);
       if (!ok) return reply(`❌ No playlist named **${name}** found.`);
       return reply(`🗑️ Deleted playlist **${name}**.`);

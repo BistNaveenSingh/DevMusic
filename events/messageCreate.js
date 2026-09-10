@@ -124,8 +124,45 @@ module.exports = {
     } else if (resolvedCmd === 'queue') {
       opts.page = args[0] ? parseInt(args[0], 10) || 1 : 1;
     } else if (resolvedCmd === 'playlist') {
-      opts.subcommand = args[0]?.toLowerCase() ?? 'list';
-      opts.name = args.slice(1).join(' ') || undefined;
+      const firstArg = args[0]?.toLowerCase();
+      if (!firstArg || firstArg === 'list') {
+        opts.subcommand = 'list';
+      } else if (firstArg === 'play' || firstArg === 'load') {
+        opts.subcommand = 'load';
+        const target = args.slice(1).join(' ').trim();
+        if (/^\d+$/.test(target)) {
+          opts.index = parseInt(target, 10);
+        }
+        opts.name = target || undefined;
+      } else if (/^\d+$/.test(firstArg)) {
+        // e.g. m!pl 1 -> immediately load playlist #1
+        opts.subcommand = 'load';
+        opts.index = parseInt(firstArg, 10);
+        opts.name = firstArg;
+      } else if (firstArg === 'save' || firstArg === 'create') {
+        opts.subcommand = 'save';
+        opts.name = args.slice(1).join(' ').trim() || undefined;
+      } else if (firstArg === 'delete' || firstArg === 'del' || firstArg === 'remove' || firstArg === 'rm') {
+        opts.subcommand = 'delete';
+        const target = args.slice(1).join(' ').trim();
+        if (/^\d+$/.test(target)) {
+          opts.index = parseInt(target, 10);
+        }
+        opts.name = target || undefined;
+      } else if (firstArg === 'show' || firstArg === 'view') {
+        opts.subcommand = 'show';
+        const target = args.slice(1).join(' ').trim();
+        if (/^\d+$/.test(target)) {
+          opts.index = parseInt(target, 10);
+        }
+        opts.name = target || undefined;
+      } else if (firstArg === 'resume') {
+        opts.subcommand = 'resume';
+      } else {
+        // Direct playlist name e.g. m!pl MyMix
+        opts.subcommand = 'load';
+        opts.name = args.join(' ').trim();
+      }
     } else if (resolvedCmd === 'lyrics') {
       opts.song = args.join(' ').trim() || undefined;
     } else if (resolvedCmd === 'help') {
