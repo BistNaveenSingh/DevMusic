@@ -102,6 +102,11 @@ const data = new SlashCommandBuilder()
           .setDescription('Track name to search for (optional)')
           .setRequired(false)
       )
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName('resume')
+      .setDescription('Resume your playlist from where you left off')
   );
 
 /** Autocomplete handler for Discord search */
@@ -133,6 +138,11 @@ async function execute({ member, channel, reply, options }) {
   const sub = options.subcommand;
 
   switch (sub) {
+    case 'resume': {
+      const resumeCmd = require('./resumeplaylist');
+      return await resumeCmd.execute({ member, channel, reply });
+    }
+
     case 'save': {
       const name = options.name;
       const q = getQueue(member.guild.id);
@@ -190,7 +200,7 @@ async function execute({ member, channel, reply, options }) {
       const embed = new EmbedBuilder()
         .setTitle('📂 Your Cloud Playlists')
         .setDescription('Select a playlist below to start playing immediately:')
-        .setColor(COLORS.BLACK);
+        .setColor(COLORS.PRIMARY);
 
       return reply({
         embeds: [embed],
@@ -228,7 +238,7 @@ async function execute({ member, channel, reply, options }) {
         })
         .setTitle(`📋 Saved Playlists (${playlists.length})`)
         .setDescription(lines.join('\n') + '\n\n*Choose a playlist below to load and play:*')
-        .setColor(COLORS.BLACK)
+        .setColor(COLORS.PRIMARY)
         .setFooter({ text: 'DevMusic Cloud Database' });
 
       return reply({ embeds: [embed], components: [row] });
@@ -253,7 +263,7 @@ async function execute({ member, channel, reply, options }) {
         .setTitle(`📁 Playlist: ${name}`)
         .setDescription(lines.join('\n') + extra)
         .setFooter({ text: `${tracks.length} tracks • MongoDB` })
-        .setColor(COLORS.BLACK);
+        .setColor(COLORS.PRIMARY);
 
       return reply({ embeds: [embed] });
     }

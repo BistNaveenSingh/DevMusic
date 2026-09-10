@@ -1,14 +1,15 @@
 # DevMusic 🎵
 
-DevMusic is a feature-rich Discord music bot built with `discord.js`. It supports YouTube Music playback, queue controls, search dropdowns, lyrics fetching, audio clips, shuffle, volume control, and saved playlists backed by MongoDB.
+DevMusic is a feature-rich, high-fidelity Discord music bot styled after **Jockie Music**. It supports Spotify & YouTube streaming, responsive `m!` prefix commands, interactive queue controls, synced lyrics, custom cloud playlists backed by MongoDB, and 1-click player dashboards.
 
 ## Features ✨
 
-- **Music Playback**: High-quality audio playback from YouTube and YouTube Music.
-- **Queue Management**: Full control over your music queue (play, pause, skip, stop, loop, shuffle).
+- **Jockie Music-Style Experience**: Fast, responsive prefix commands (`m!p <query>`, `m!skip`, `m!queue`, `m!help`) with rich embed notifications.
+- **Music Playback**: High-quality audio playback from Spotify tracks/playlists/albums and YouTube.
+- **Queue Management**: Full control over your music queue (play, pause, skip, previous, stop, loop, shuffle).
 - **Playlists**: Save and load custom playlists backed by MongoDB. Resume where you left off.
-- **Lyrics & Clips**: Fetch lyrics for the currently playing song or play short audio clips.
-- **Slash Commands**: Fully integrated with Discord's slash commands for a seamless user experience.
+- **Lyrics & Clips**: Fetch synced lyrics for the currently playing song or play short audio clips.
+- **Dual Support**: Supports both traditional `m!` prefix commands and Discord slash commands (`/`).
 
 ## Requirements 🛠️
 
@@ -28,13 +29,12 @@ DevMusic is a feature-rich Discord music bot built with `discord.js`. It support
    Copy `.env.example` to `.env` and fill in the required values:
    ```env
    DISCORD_TOKEN=your_bot_token
+   PREFIX=m!
    CLIENT_ID=your_application_client_id
    GUILD_ID=your_test_server_id
    MONGODB_URI=your_mongodb_connection_string
    ```
    > **Note:** `GUILD_ID` is optional. Without it, slash commands are registered globally. `MONGODB_URI` is optional; playlist data will not persist when it is omitted.
-
-   > For MongoDB Atlas, add your Render service's outbound IP addresses under **Network Access**. During testing, Atlas can temporarily allow `0.0.0.0/0`, but a restricted production allowlist is safer.
 
 3. **Discord Developer Portal:**
    - Enable the **Message Content Intent** and **Voice States Intent** for your bot.
@@ -51,33 +51,35 @@ npm start
 The bot also starts a small HTTP health endpoint on `PORT` (default `3000`), which is useful for hosting platforms that require a listening port.
 
 ### Registering Commands
-Commands are registered automatically when the bot starts, but you can also register them manually:
+Slash commands are registered automatically when the bot starts, but you can also register them manually:
 
 ```bash
 npm run deploy           # Deploy guild commands (when GUILD_ID is set)
 npm run deploy:global    # Deploy global commands
 ```
 
-## Available Commands 📋
+## Available Commands 📋 (Prefix: `m!`)
 
-The bot offers the following slash commands:
+DevMusic features a **Jockie Music-style** experience. You can use the `m!` prefix or Discord slash commands (`/`):
 
-| Command | Description |
-| :--- | :--- |
-| `/play` | Play a song or playlist from YouTube |
-| `/pause` | Pause the current song |
-| `/resume` | Resume the paused song |
-| `/stop` | Stop the music and clear the queue |
-| `/skip` | Skip to the next song in the queue |
-| `/queue` | Display the current music queue |
-| `/nowplaying` | Show details about the currently playing song |
-| `/volume` | Adjust the playback volume |
-| `/shuffle` | Shuffle the current queue |
-| `/loop` | Toggle loop mode (off, song, or queue) |
-| `/playlist` | Manage your saved playlists |
-| `/resumeplaylist` | Resume your playlist from where you left off |
-| `/lyrics` | Fetch the lyrics of the current song |
-| `/clip` | Play a short audio clip |
+| Command | Aliases | Description | Example |
+| :--- | :--- | :--- | :--- |
+| `m!play <query>` | `m!p` | Play a song or playlist from Spotify, YouTube, or search | `m!p Starboy The Weeknd` |
+| `m!pause` | | Pause current playback | `m!pause` |
+| `m!resume` | `m!unpause` | Resume paused playback | `m!resume` |
+| `m!skip` | `m!s`, `m!next` | Skip to next song in queue | `m!s` |
+| `m!previous` | `m!prev`, `m!back` | Play previous song or restart current | `m!prev` |
+| `m!stop` | `m!leave`, `m!dc` | Stop playback, clear queue, and leave voice | `m!stop` |
+| `m!queue [page]` | `m!q` | View queue with interactive page flip | `m!q` or `m!q 2` |
+| `m!nowplaying` | `m!np` | Show now playing card with 1-click controller | `m!np` |
+| `m!volume [0-200]` | `m!vol`, `m!v` | Change playback volume level | `m!vol 80` |
+| `m!loop` | `m!l`, `m!repeat` | Cycle loop mode (off, track, queue) | `m!l` |
+| `m!shuffle` | `m!sh` | Randomize upcoming tracks in queue | `m!sh` |
+| `m!lyrics [song]` | `m!ly` | Display synchronized song lyrics | `m!ly` |
+| `m!playlist` | `m!pl` | Save, load, list, and delete custom playlists | `m!pl list` |
+| `m!help [command]` | `m!h`, `m!commands` | Interactive command catalog and manual | `m!help` or `m!help play` |
+| `m!ping` | `m!latency` | Check bot response and websocket latency | `m!ping` |
+| `m!clip` | | Play a short audio clip | `m!clip list` |
 
 ## Deployment ☁️
 

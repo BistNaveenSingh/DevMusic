@@ -29,14 +29,14 @@ async function execute({ member, reply, options }) {
   }
 
   const embed = new EmbedBuilder()
-    .setColor(COLORS.BLACK)
+    .setColor(COLORS.PRIMARY)
     .setAuthor({
-      name: 'DevMusic • LRCLIB Lyrics',
+      name: 'DevMusic • Synchronized Lyrics',
       iconURL: 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',
     })
     .setTitle(`📜 ${searchTitle}`)
     .setDescription(lyrics.length > 3900 ? lyrics.slice(0, 3900) + '\n\n*(Lyrics truncated…)*' : lyrics)
-    .setFooter({ text: 'DevMusic Player • Lyrics Engine' });
+    .setFooter({ text: 'DevMusic Player • Lyrics Engine (Powered by LRCLIB)' });
 
   if (currentTrack?.thumbnail && !options?.song) {
     embed.setThumbnail(currentTrack.thumbnail);

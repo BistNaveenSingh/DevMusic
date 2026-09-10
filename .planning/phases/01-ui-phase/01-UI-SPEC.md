@@ -17,7 +17,9 @@ created: "2026-09-11"
 | Property | Value |
 |----------|-------|
 | Target Platform | Discord Rich Embeds & Component Rows (v14) |
-| Aesthetic Preset | Modern Cyber-Noir / Midnight Glassmorphism |
+| Aesthetic Preset | Discord Ash Black / Charcoal (#2B2D31) |
+| Command Interface | Primary: `m!` prefix (`m!p`, `m!s`, `m!q`, `m!np`, `m!help`) + Discord Slash (`/`) |
+| Primary Color Token | `0x2B2D31` (Discord Dark theme-matching Ash Black) |
 | Component Framework | discord.js ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder, EmbedBuilder |
 | Icon / Emoji System | Curated Unicode & Discord Standard Transport Emojis (`⏮️`, `⏯️`, `⏭️`, `⏹️`, `🔁`, `🔀`, `🔊`, `🔉`, `📜`, `📁`, `❤️`, `📺`, `📑`) |
 | Font & Formatting | Discord Markdown: ATX Headers (`##`, `###`), Subtext (`-#`), Monospace Indicators (`` ` ``), Blockquotes (`>`) |
