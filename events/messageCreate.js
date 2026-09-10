@@ -1,12 +1,12 @@
 /**
  * Event: messageCreate
- * Jockie Music-style prefix command router supporting m! (e.g. m!p, m!s, m!help, m!q).
+ * Fast prefix command router supporting m! (e.g. m!p, m!s, m!help, m!q).
  * Supports aliases, case-insensitivity, bot mention prefix, and structured options.
  */
 
 const { getQueue } = require('../lib/player');
 
-// Comprehensive Jockie Music command alias mapping
+// Comprehensive command alias mapping
 const ALIASES = {
   // Playback
   p: 'play',

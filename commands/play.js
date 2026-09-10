@@ -288,7 +288,7 @@ async function execute({ query, member, channel, reply, interaction }) {
 
   const embed = new EmbedBuilder()
     .setAuthor({
-      name: 'Jockie Music • Track Search',
+      name: 'Track Search',
       iconURL: 'https://cdn-icons-png.flaticon.com/512/3043/3043665.png',
     })
     .setTitle(`🔍 Search Results for "${query.length > 50 ? query.slice(0, 47) + '…' : query}"`)

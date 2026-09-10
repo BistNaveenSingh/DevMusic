@@ -62,18 +62,18 @@ module.exports = {
         if (interaction.customId === 'modal_create_playlist_add') {
           const playlistName = interaction.fields.getTextInputValue('playlist_name_input').trim();
           if (!playlistName) {
-            return interaction.reply({}).catch(() => {});
+            return interaction.reply({}).catch(() => { });
           }
 
           const q = getQueue(interaction.guildId);
           const track = q?.nowPlaying();
           if (!track) {
-            return interaction.reply({}).catch(() => {});
+            return interaction.reply({}).catch(() => { });
           }
 
           await db.addToPlaylist(interaction.user.id, playlistName, track);
 
-          return interaction.reply({}).catch(() => {});
+          return interaction.reply({}).catch(() => { });
         }
       }
 
@@ -262,7 +262,7 @@ module.exports = {
 
           switch (selected) {
             case 'filter_lyrics': {
-              await interaction.deferUpdate().catch(() => {});
+              await interaction.deferUpdate().catch(() => { });
               if (q) await toggleLyrics(q);
               return;
             }
@@ -273,7 +273,7 @@ module.exports = {
                 return interaction.reply({
                   content: '📭 You do not have any saved playlists yet. Use `/playlist create <name>` or save songs from this menu!',
                   flags: MessageFlags.Ephemeral,
-                }).catch(() => {});
+                }).catch(() => { });
               }
 
               const selectMenu = new StringSelectMenuBuilder()
@@ -302,7 +302,7 @@ module.exports = {
                 )
                 .setColor(COLORS.PRIMARY);
 
-              return interaction.reply({ embeds: [embed], components: [row], flags: MessageFlags.Ephemeral }).catch(() => {});
+              return interaction.reply({ embeds: [embed], components: [row], flags: MessageFlags.Ephemeral }).catch(() => { });
             }
 
             case 'filter_add_playlist': {
@@ -310,7 +310,7 @@ module.exports = {
                 return interaction.reply({
                   content: '❌ Nothing is currently playing to add!',
                   flags: MessageFlags.Ephemeral,
-                }).catch(() => {});
+                }).catch(() => { });
               }
 
               const track = q.nowPlaying();
@@ -350,7 +350,7 @@ module.exports = {
                 content: `💾 Choose a playlist to save **${track.title}**:`,
                 components: [row],
                 flags: MessageFlags.Ephemeral,
-              }).catch(() => {});
+              }).catch(() => { });
             }
 
             case 'filter_watch': {
@@ -359,12 +359,12 @@ module.exports = {
               return interaction.reply({
                 content: `📺 **Watch on YouTube:** ${url}`,
                 flags: MessageFlags.Ephemeral,
-              }).catch(() => {});
+              }).catch(() => { });
             }
 
             case 'filter_queue_peek': {
               if (!q || q.tracks.length === 0) {
-                return interaction.reply({ content: '❌ The queue is empty.', flags: MessageFlags.Ephemeral }).catch(() => {});
+                return interaction.reply({ content: '❌ The queue is empty.', flags: MessageFlags.Ephemeral }).catch(() => { });
               }
               const upcoming = q.tracks.slice(q.current + 1, q.current + 6);
               const peekList = upcoming.length > 0
@@ -380,23 +380,23 @@ module.exports = {
                   `*Total in queue: ${q.tracks.length} tracks • Use /queue for the full paginated list*`
                 );
 
-              return interaction.reply({ embeds: [peekEmbed], flags: MessageFlags.Ephemeral }).catch(() => {});
+              return interaction.reply({ embeds: [peekEmbed], flags: MessageFlags.Ephemeral }).catch(() => { });
             }
 
             case 'filter_refresh': {
-              await interaction.deferUpdate().catch(() => {});
+              await interaction.deferUpdate().catch(() => { });
               if (q) await updatePanel(q);
               return;
             }
 
             case 'filter_prev': {
-              await interaction.deferUpdate().catch(() => {});
+              await interaction.deferUpdate().catch(() => { });
               if (q) q.previous();
               return;
             }
 
             case 'filter_vol_up': {
-              await interaction.deferUpdate().catch(() => {});
+              await interaction.deferUpdate().catch(() => { });
               if (q) {
                 q.adjustVolume(10);
                 await updatePanel(q);
@@ -405,7 +405,7 @@ module.exports = {
             }
 
             case 'filter_vol_down': {
-              await interaction.deferUpdate().catch(() => {});
+              await interaction.deferUpdate().catch(() => { });
               if (q) {
                 q.adjustVolume(-10);
                 await updatePanel(q);
@@ -424,7 +424,7 @@ module.exports = {
 
           if (selected === 'cat_all') {
             const embed = buildMainHelpEmbed(prefix);
-            return interaction.update({ embeds: [embed] }).catch(() => {});
+            return interaction.update({ embeds: [embed] }).catch(() => { });
           }
 
           let catName = 'Commands';
@@ -446,7 +446,7 @@ module.exports = {
           const embed = new EmbedBuilder()
             .setColor(COLORS.PRIMARY)
             .setAuthor({
-              name: `Jockie Music • ${catName}`,
+              name: catName,
               iconURL: 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',
             })
             .setTitle(`📖 ${catName}`)
@@ -462,9 +462,9 @@ module.exports = {
                 };
               })
             )
-            .setFooter({ text: `Jockie Music Style • Prefix: ${prefix}` });
+            .setFooter({ text: `Prefix: ${prefix}` });
 
-          return interaction.update({ embeds: [embed] }).catch(() => {});
+          return interaction.update({ embeds: [embed] }).catch(() => { });
         }
 
         // ─── Song Search Selection ───
@@ -474,13 +474,13 @@ module.exports = {
             return interaction.reply({
               content: '❌ Only the user who ran the search command can choose a track.',
               flags: MessageFlags.Ephemeral,
-            }).catch(() => {});
+            }).catch(() => { });
           }
 
           const selectedValue = interaction.values[0];
           if (!selectedValue) return;
 
-          await interaction.deferUpdate().catch(() => {});
+          await interaction.deferUpdate().catch(() => { });
 
           const voice = interaction.member?.voice?.channel;
           if (!voice) {
@@ -545,7 +545,7 @@ module.exports = {
               components: [],
             });
             setTimeout(() => {
-              interaction.deleteReply().catch(() => {});
+              interaction.deleteReply().catch(() => { });
             }, 3000);
           } catch (err) {
             console.error('[search:editReply]', err.message);
@@ -557,7 +557,7 @@ module.exports = {
         if (interaction.customId.startsWith('playlist_search_select')) {
           const [_, allowedUserId] = interaction.customId.split(':');
           if (allowedUserId && interaction.user.id !== allowedUserId) {
-            return interaction.reply({}).catch(() => {});
+            return interaction.reply({}).catch(() => { });
           }
 
           const value = interaction.values[0];
@@ -566,7 +566,7 @@ module.exports = {
           const [playlistName, indexStr] = value.split('::');
           const startIndex = parseInt(indexStr, 10);
 
-          await interaction.deferUpdate().catch(() => {});
+          await interaction.deferUpdate().catch(() => { });
 
           const voice = interaction.member?.voice?.channel;
           if (!voice) {
@@ -578,7 +578,7 @@ module.exports = {
 
           const playlists = await db.listPlaylists(interaction.user.id);
           const playlist = playlists.find(p => p.name.startsWith(playlistName));
-          
+
           if (!playlist) {
             return interaction.followUp({
               content: `❌ Could not find playlist matching **${playlistName}**.`,
@@ -608,7 +608,7 @@ module.exports = {
               components: [],
             });
             setTimeout(() => {
-              interaction.deleteReply().catch(() => {});
+              interaction.deleteReply().catch(() => { });
             }, 3000);
           } catch (err) {
             console.error('[search_select:editReply]', err.message);
@@ -620,13 +620,13 @@ module.exports = {
         if (interaction.customId.startsWith('playlist_load_select')) {
           const [_, allowedUserId] = interaction.customId.split(':');
           if (allowedUserId && interaction.user.id !== allowedUserId) {
-            return interaction.reply({}).catch(() => {});
+            return interaction.reply({}).catch(() => { });
           }
 
           const playlistName = interaction.values[0];
           if (!playlistName) return;
 
-          await interaction.deferUpdate().catch(() => {});
+          await interaction.deferUpdate().catch(() => { });
 
           const voice = interaction.member?.voice?.channel;
           if (!voice) {
@@ -658,7 +658,7 @@ module.exports = {
               components: [],
             });
             setTimeout(() => {
-              interaction.deleteReply().catch(() => {});
+              interaction.deleteReply().catch(() => { });
             }, 3000);
           } catch (err) {
             console.error('[playlist:editReply]', err.message);
@@ -673,12 +673,12 @@ module.exports = {
           const track = q?.nowPlaying();
 
           if (!track) {
-            return interaction.reply({}).catch(() => {});
+            return interaction.reply({}).catch(() => { });
           }
 
           await db.addToPlaylist(interaction.user.id, selectedPlaylist, track);
 
-          return interaction.reply({}).catch(() => {});
+          return interaction.reply({}).catch(() => { });
         }
       }
 
@@ -688,16 +688,16 @@ module.exports = {
         const q = getQueue(interaction.guildId);
 
         if (!q) {
-          return interaction.reply({}).catch(() => {});
+          return interaction.reply({}).catch(() => { });
         }
 
-        await interaction.deferUpdate().catch(() => {});
+        await interaction.deferUpdate().catch(() => { });
 
         if (interaction.customId.startsWith('queue_page:')) {
           const page = parseInt(interaction.customId.split(':')[1], 10);
           const { buildQueuePage } = require('../commands/queue');
           const { embed, components } = buildQueuePage(q, page, interaction.guild);
-          return interaction.editReply({ embeds: [embed], components }).catch(() => {});
+          return interaction.editReply({ embeds: [embed], components }).catch(() => { });
         }
 
         switch (interaction.customId) {
@@ -764,9 +764,9 @@ module.exports = {
       try {
         if (interaction.isRepliable()) {
           if (interaction.deferred || interaction.replied) {
-            await interaction.editReply({ content: '❌ An unexpected error occurred.' }).catch(() => {});
+            await interaction.editReply({ content: '❌ An unexpected error occurred.' }).catch(() => { });
           } else {
-            await interaction.reply({ content: '❌ An unexpected error occurred.', flags: MessageFlags.Ephemeral }).catch(() => {});
+            await interaction.reply({ content: '❌ An unexpected error occurred.', flags: MessageFlags.Ephemeral }).catch(() => { });
           }
         }
       } catch (err) {

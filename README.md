@@ -1,10 +1,10 @@
 # DevMusic 🎵
 
-DevMusic is a feature-rich, high-fidelity Discord music bot styled after **Jockie Music**. It supports Spotify & YouTube streaming, responsive `m!` prefix commands, interactive queue controls, synced lyrics, custom cloud playlists backed by MongoDB, and 1-click player dashboards.
+DevMusic is a feature-rich, high-fidelity Discord music bot. It supports Spotify & YouTube streaming, responsive `m!` prefix commands, interactive queue controls, synced lyrics, custom cloud playlists backed by MongoDB, and 1-click player dashboards.
 
 ## Features ✨
 
-- **Jockie Music-Style Experience**: Fast, responsive prefix commands (`m!p <query>`, `m!skip`, `m!queue`, `m!help`) with rich embed notifications.
+- **Fast Prefix Commands**: Responsive commands (`m!p <query>`, `m!skip`, `m!queue`, `m!help`) with rich embed notifications.
 - **Music Playback**: High-quality audio playback from Spotify tracks/playlists/albums and YouTube.
 - **Queue Management**: Full control over your music queue (play, pause, skip, previous, stop, loop, shuffle).
 - **Playlists**: Save and load custom playlists backed by MongoDB. Resume where you left off.
@@ -60,7 +60,7 @@ npm run deploy:global    # Deploy global commands
 
 ## Available Commands 📋 (Prefix: `m!`)
 
-DevMusic features a **Jockie Music-style** experience. You can use the `m!` prefix or Discord slash commands (`/`):
+DevMusic supports both `m!` prefix commands and Discord slash commands (`/`):
 
 | Command | Aliases | Description | Example |
 | :--- | :--- | :--- | :--- |

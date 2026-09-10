@@ -1,6 +1,6 @@
 /**
  * /help [command] or m!help [command]
- * Jockie Music-style comprehensive command catalog with interactive category filtering.
+ * Comprehensive command catalog with interactive category filtering.
  */
 
 const {
@@ -14,7 +14,7 @@ const { COLORS } = require('../lib/theme');
 
 const data = new SlashCommandBuilder()
   .setName('help')
-  .setDescription('View the Jockie Music command manual and guide')
+  .setDescription('View the command manual and guide')
   .addStringOption(opt =>
     opt
       .setName('command')
@@ -28,120 +28,110 @@ const COMMAND_DETAILS = {
     aliases: ['p'],
     description: 'Play a track, album, or playlist from Spotify or YouTube, or search by song name.',
     usage: 'm!play <song name | Spotify link | YouTube link>  (or  m!p <query>)',
-    examples: [
-      'm!p Starboy The Weeknd',
-      'm!play https://open.spotify.com/track/7MXVkk9YM5IZxh0WSlVI1q',
-      'm!p https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
-    ],
-  },
-  skip: {
-    name: 'skip',
-    aliases: ['s', 'next', 'fs'],
-    description: 'Skip the current track and begin playing the next song in the queue.',
-    usage: 'm!skip  (or  m!s)',
-    examples: ['m!skip', 'm!s'],
-  },
-  previous: {
-    name: 'previous',
-    aliases: ['prev', 'back'],
-    description: 'Play the previous song from the queue, or restart current song if at the start.',
-    usage: 'm!previous  (or  m!prev)',
-    examples: ['m!previous', 'm!prev'],
+    examples: ['m!p Faded', 'm!play https://open.spotify.com/track/...', 'm!play https://youtube.com/watch?...'],
   },
   pause: {
     name: 'pause',
     aliases: [],
-    description: 'Pause the currently playing track.',
+    description: 'Pause the current active audio playback.',
     usage: 'm!pause',
     examples: ['m!pause'],
   },
   resume: {
     name: 'resume',
     aliases: ['unpause'],
-    description: 'Resume audio playback if currently paused.',
+    description: 'Resume paused audio playback.',
     usage: 'm!resume',
     examples: ['m!resume'],
   },
+  skip: {
+    name: 'skip',
+    aliases: ['s', 'next'],
+    description: 'Skip the current track and begin playing the next song in queue.',
+    usage: 'm!skip  (or  m!s)',
+    examples: ['m!skip', 'm!s'],
+  },
+  previous: {
+    name: 'previous',
+    aliases: ['prev', 'back'],
+    description: 'Go back and play the previous song in queue history.',
+    usage: 'm!previous  (or  m!prev)',
+    examples: ['m!previous', 'm!prev'],
+  },
   stop: {
     name: 'stop',
-    aliases: ['leave', 'disconnect', 'dc'],
-    description: 'Stop audio playback, clear the active queue, and disconnect from the voice channel.',
+    aliases: ['leave', 'dc', 'disconnect'],
+    description: 'Stop music playback, clear queue, and disconnect bot from voice channel.',
     usage: 'm!stop',
-    examples: ['m!stop'],
+    examples: ['m!stop', 'm!leave'],
   },
   queue: {
     name: 'queue',
     aliases: ['q'],
-    description: 'Display the upcoming track queue with duration timestamps and interactive pagination buttons.',
-    usage: 'm!queue [page]  (or  m!q [page])',
+    description: 'Display interactive paginated list of all queued tracks with total duration.',
+    usage: 'm!queue [page]  (or  m!q)',
     examples: ['m!queue', 'm!q 2'],
   },
   nowplaying: {
     name: 'nowplaying',
-    aliases: ['np', 'now', 'playing', 'current'],
-    description: 'Display the interactive Now Playing master dashboard with transport buttons, progress bar, and volume controls.',
+    aliases: ['np'],
+    description: 'Display cyber-noir live now-playing player dashboard.',
     usage: 'm!nowplaying  (or  m!np)',
     examples: ['m!nowplaying', 'm!np'],
   },
   volume: {
     name: 'volume',
     aliases: ['vol', 'v'],
-    description: 'Adjust the playback volume level between 0% and 200%.',
-    usage: 'm!volume <0-200>  (or  m!vol <0-200>)',
-    examples: ['m!volume 80', 'm!vol 120'],
+    description: 'Adjust playback volume percentage between 0% and 200%.',
+    usage: 'm!volume <0-200>',
+    examples: ['m!vol 80', 'm!vol 120', 'm!volume 100'],
   },
   loop: {
     name: 'loop',
     aliases: ['l', 'repeat'],
-    description: 'Cycle loop mode between OFF, TRACK (repeat current), and QUEUE (repeat entire list).',
-    usage: 'm!loop  (or  m!l)',
-    examples: ['m!loop', 'm!l'],
+    description: 'Cycle loop mode between Off, Track (repeat single), and Queue (repeat all).',
+    usage: 'm!loop  (or  m!loop <off|track|queue>)',
+    examples: ['m!loop', 'm!loop track', 'm!loop queue', 'm!loop off'],
   },
   shuffle: {
     name: 'shuffle',
     aliases: ['sh'],
-    description: 'Randomize the order of all upcoming songs in the queue.',
-    usage: 'm!shuffle  (or  m!sh)',
+    description: 'Randomize the order of upcoming tracks in the playback queue.',
+    usage: 'm!shuffle',
     examples: ['m!shuffle', 'm!sh'],
+  },
+  playlist: {
+    name: 'playlist',
+    aliases: ['pl', 'playlists'],
+    description: 'Save, play, view, resume, or delete personal cloud playlists backed by MongoDB.',
+    usage: 'm!playlist <play|create|add|list|resume|delete> [name]',
+    examples: ['m!playlist play Favorites', 'm!playlist resume', 'm!pl list', 'm!pl add MyMix'],
   },
   lyrics: {
     name: 'lyrics',
     aliases: ['ly'],
-    description: 'Fetch and display synchronized lyrics for the active track or a specified song query.',
-    usage: 'm!lyrics [song title]  (or  m!ly [song title])',
-    examples: ['m!lyrics', 'm!ly Bohemian Rhapsody Queen'],
-  },
-  playlist: {
-    name: 'playlist',
-    aliases: ['pl'],
-    description: 'Save, load, list, inspect, and delete cloud playlists in MongoDB.',
-    usage: 'm!playlist <save|load|list|show|delete> [name]',
-    examples: [
-      'm!playlist save My Favorites',
-      'm!playlist load My Favorites',
-      'm!playlist list',
-      'm!playlist show My Favorites',
-      'm!playlist delete My Favorites',
-    ],
+    description: 'Search and display synchronized lyrics for current song or query.',
+    usage: 'm!lyrics [song query]',
+    examples: ['m!lyrics', 'm!ly Starboy'],
   },
   clip: {
     name: 'clip',
     aliases: [],
-    description: 'Create and play short audio clips directly from YouTube.',
-    usage: 'm!clip create <start> <end> <name> | m!clip play <name>',
-    examples: ['m!clip list'],
+    description: 'Record, save, and replay memorable 30-second audio moments.',
+    usage: 'm!clip <create|play|list|delete> [name]',
+    examples: ['m!clip create epic_drop', 'm!clip play epic_drop', 'm!clip list'],
   },
   ping: {
     name: 'ping',
     aliases: ['latency'],
-    description: 'Check the bot response latency and Discord websocket heartbeat.',
+    description: 'Check bot round-trip latency and Discord gateway websocket response time.',
     usage: 'm!ping',
     examples: ['m!ping'],
   },
   help: {
     name: 'help',
     aliases: ['h', 'commands', 'cmd', 'cmds'],
-    description: 'View the Jockie Music command guide and syntax manual.',
+    description: 'View the command guide and syntax manual.',
     usage: 'm!help [command]',
     examples: ['m!help', 'm!help play', 'm!h queue'],
   },
@@ -151,10 +141,10 @@ function buildMainHelpEmbed(prefix = 'm!') {
   return new EmbedBuilder()
     .setColor(COLORS.PRIMARY)
     .setAuthor({
-      name: 'Jockie Music • Command Manual',
+      name: 'Command Manual',
       iconURL: 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',
     })
-    .setTitle('📚 Jockie Music Command Catalog')
+    .setTitle('📚 Command Catalog')
     .setDescription(
       `The default command prefix is \`${prefix}\`\n` +
       `Example: \`${prefix}p Faded\` or \`${prefix}queue\`\n` +
@@ -198,7 +188,7 @@ function buildMainHelpEmbed(prefix = 'm!') {
       }
     )
     .setFooter({
-      text: `Jockie Music Style • Prefix: ${prefix} • Slash commands (/play, /queue) are also supported`,
+      text: `Prefix: ${prefix} • Slash commands (/play, /queue) are also supported`,
     });
 }
 
@@ -256,7 +246,7 @@ function buildSpecificCommandEmbed(cmdKey, prefix = 'm!') {
   return new EmbedBuilder()
     .setColor(COLORS.PRIMARY)
     .setAuthor({
-      name: `Jockie Music • Command: ${info.name}`,
+      name: `Command: ${info.name}`,
       iconURL: 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',
     })
     .setTitle(`📖 Command: \`${prefix}${info.name}\``)
@@ -270,7 +260,7 @@ function buildSpecificCommandEmbed(cmdKey, prefix = 'm!') {
         inline: false,
       }
     )
-    .setFooter({ text: `Jockie Music Style • Prefix: ${prefix}` });
+    .setFooter({ text: `Prefix: ${prefix}` });
 }
 
 async function execute({ reply, options }) {

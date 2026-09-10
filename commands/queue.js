@@ -60,7 +60,7 @@ function buildQueuePage(q, page, guild) {
 
   const embed = new EmbedBuilder()
     .setAuthor({
-      name: `Jockie Music • ${guild.name}`,
+      name: `Queue • ${guild.name}`,
       iconURL: guild.iconURL() || 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',
     })
     .setTitle('📋 Current Queue')
