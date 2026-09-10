@@ -30,21 +30,37 @@ async function deployCommands() {
     if (cmd.data) commands.push(cmd.data.toJSON());
   }
 
+  // Simple hash to detect if commands changed since last deploy
+  const crypto = require('crypto');
+  const commandsHash = crypto.createHash('md5').update(JSON.stringify(commands)).digest('hex');
+  const hashFile = path.join(__dirname, '.commands-hash');
+  try {
+    const lastHash = fs.readFileSync(hashFile, 'utf8').trim();
+    if (lastHash === commandsHash) {
+      console.log('✅ [deploy-commands] Commands unchanged — skipping deploy.');
+      return;
+    }
+  } catch {} // File doesn't exist yet = first deploy
+
   const rest = new REST({ version: '10' }).setToken(token);
-  const isGlobal = process.argv.includes('--global') || !guildId;
 
   try {
+    // Always deploy globally so ALL servers get the commands
+    // (global commands can take up to 1 hour to propagate)
+    console.log(`📡 [deploy-commands] Registering ${commands.length} slash commands globally…`);
+    await rest.put(Routes.applicationCommands(clientId), { body: commands });
+    console.log('✅ [deploy-commands] Global slash commands registered!');
+
+    // If GUILD_ID is set, also deploy to that guild for INSTANT availability
+    // Guild commands override global in the same server — no duplicates
     if (guildId) {
-      console.log(`📡 [deploy-commands] Registering ${commands.length} slash commands to guild ${guildId}…`);
+      console.log(`📡 [deploy-commands] Also registering to guild ${guildId} for instant availability…`);
       await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commands });
       console.log('✅ [deploy-commands] Guild slash commands registered!');
     }
 
-    if (isGlobal) {
-      console.log(`📡 [deploy-commands] Registering ${commands.length} slash commands globally…`);
-      await rest.put(Routes.applicationCommands(clientId), { body: commands });
-      console.log('✅ [deploy-commands] Global slash commands registered!');
-    }
+    // Save hash so we don't re-deploy if nothing changed
+    fs.writeFileSync(hashFile, commandsHash);
   } catch (err) {
     console.error('❌ [deploy-commands] Failed to register slash commands:', err);
   }

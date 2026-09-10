@@ -137,8 +137,16 @@ async function execute({ member, channel, reply, options }) {
       const name = options.name;
       const q = getQueue(member.guild.id);
       if (!q || q.tracks.length === 0) return reply('❌ The queue is empty — nothing to save.');
-      await db.savePlaylist(userId, name, q.tracks);
-      reply(`✅ Saved **${q.tracks.length}** tracks as **${name}** in your cloud playlists!`);
+
+      // Reorder tracks: current → upcoming → already-played
+      // so the saved playlist reflects the user's playback perspective
+      const reordered = [
+        ...q.tracks.slice(q.current),      // current + upcoming
+        ...q.tracks.slice(0, q.current),    // already played (wrap around)
+      ];
+
+      await db.savePlaylist(userId, name, reordered);
+      reply(`✅ Saved **${reordered.length}** tracks as **${name}** in your cloud playlists!`);
       break;
     }
 

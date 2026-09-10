@@ -22,7 +22,8 @@ const db = require('../lib/db');
 
 const DISCORD_REPLY_TIMEOUT = 25000;
 const DISCORD_FOLLOWUP_TIMEOUT = 10000;
-const COMMAND_TIMEOUT = 30000;
+const COMMAND_TIMEOUT = 300000; // 5 minutes for normal commands
+const EXEMPT_FROM_TIMEOUT = new Set(['play', 'playlist']); // These manage their own lifecycle
 
 function withTimeout(promise, ms, timeoutMessage) {
   return Promise.race([
@@ -214,20 +215,28 @@ module.exports = {
         // Trace: command.execute()
         console.log(`[slash:execute:before] Executing command.execute() for /${interaction.commandName} with options:`, JSON.stringify(opts));
         try {
-          await withTimeout(
-            command.execute({
-              query: opts.query ?? opts.name ?? '',
-              member: member,
-              guild: interaction.guild,
-              guildId: interaction.guildId,
-              channel: interaction.channel,
-              reply: replyFn,
-              options: opts,
-              interaction: interaction,
-            }),
-            COMMAND_TIMEOUT,
-            `/${interaction.commandName} timed out after ${COMMAND_TIMEOUT}ms`
-          );
+          const executeArgs = {
+            query: opts.query ?? opts.name ?? '',
+            member: member,
+            guild: interaction.guild,
+            guildId: interaction.guildId,
+            channel: interaction.channel,
+            reply: replyFn,
+            options: opts,
+            interaction: interaction,
+          };
+
+          // Exempt long-running commands (play, playlist) from timeout
+          // — they manage their own lifecycle with loading sessions
+          if (EXEMPT_FROM_TIMEOUT.has(interaction.commandName)) {
+            await command.execute(executeArgs);
+          } else {
+            await withTimeout(
+              command.execute(executeArgs),
+              COMMAND_TIMEOUT,
+              `/${interaction.commandName} timed out after ${COMMAND_TIMEOUT}ms`
+            );
+          }
           console.log(`[slash:execute:after] Successfully finished command.execute() for /${interaction.commandName}`);
         } catch (err) {
           console.error(`[slash:execute:error] Unhandled error during /${interaction.commandName} execution:`, err);
@@ -590,6 +599,11 @@ module.exports = {
               q.pause();
             }
             await updatePanel(q);
+            break;
+          }
+
+          case 'panel_prev': {
+            q.previous();
             break;
           }
 
