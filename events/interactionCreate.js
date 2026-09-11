@@ -747,7 +747,8 @@ module.exports = {
           }
 
           case 'panel_autoplay': {
-            q.autoplay = !q.autoplay;
+            q.autoplay = false;
+            await interaction.followUp({ content: 'ℹ️ Auto-recommendation is temporarily disabled.', ephemeral: true }).catch(() => {});
             await updatePanel(q);
             break;
           }

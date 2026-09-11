@@ -6,11 +6,7 @@ const data = new SlashCommandBuilder()
   .setDescription('Toggle autoplay to automatically recommend songs when the queue finishes');
 
 async function execute({ member, reply }) {
-  const q = getQueue(member.guild.id);
-  if (!q) return reply('❌ Nothing is playing right now.');
-
-  q.autoplay = !q.autoplay;
-  reply(`📻 Autoplay is now **${q.autoplay ? 'Enabled ✅ (Will auto-recommend similar songs)' : 'Disabled ❌'}**.`);
+  reply('ℹ️ The auto-recommendation / autoplay system is temporarily disabled.');
 }
 
 module.exports = { data, execute };
