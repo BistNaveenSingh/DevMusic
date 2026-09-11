@@ -135,7 +135,7 @@ async function autocomplete(interaction) {
 
 async function execute({ member, channel, reply, options }) {
   const userId = member.id ?? member.user?.id;
-  const sub = options.subcommand;
+  const sub = options.subcommand || 'list';
 
   switch (sub) {
     case 'resume': {
@@ -146,7 +146,7 @@ async function execute({ member, channel, reply, options }) {
     case 'save': {
       const name = options.name;
       const q = getQueue(member.guild.id);
-      if (!q || q.tracks.length === 0) return reply('❌ The queue is empty — nothing to save.');
+      if (!q || q.tracks.length === 0) return await reply('❌ The queue is empty — nothing to save.');
 
       // Reorder tracks: current → upcoming → already-played
       // so the saved playlist reflects the user's playback perspective
@@ -156,8 +156,7 @@ async function execute({ member, channel, reply, options }) {
       ];
 
       await db.savePlaylist(userId, name, reordered);
-      reply(`✅ Saved **${reordered.length}** tracks as **${name}** in your cloud playlists!`);
-      break;
+      return await reply(`✅ Saved **${reordered.length}** tracks as **${name}** in your cloud playlists!`);
     }
 
     case 'load': {
@@ -358,7 +357,7 @@ async function execute({ member, channel, reply, options }) {
     }
 
     default:
-      reply('❌ Unknown subcommand.');
+      return await reply('❌ Unknown subcommand.');
   }
 }
 
