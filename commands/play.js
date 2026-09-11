@@ -52,6 +52,55 @@ function makeTrackFromSpotify(sp, requester = 'User') {
   };
 }
 
+/**
+ * Determines whether a search result is a clear/confident match for the query.
+ * If true, the bot plays it immediately. If false, it falls back to the 5-option selection menu.
+ */
+function isStrongMatch(query, topResult) {
+  if (!topResult || !topResult.title) return false;
+
+  const normalize = str =>
+    (str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const q = normalize(query);
+  const title = normalize(topResult.title);
+  const artist = normalize(topResult.artist || '');
+  const combined = `${title} ${artist}`;
+
+  // 1. Direct whole-query substring match
+  if (title.includes(q) || combined.includes(q)) {
+    return true;
+  }
+
+  // 2. Token / keyword matching
+  const stopWords = new Set(['the', 'a', 'an', 'and', 'by', 'ft', 'feat', 'in', 'on', 'of', 'to', 'for', 'with', 'song', 'audio', 'video']);
+  const tokens = q.split(' ').filter(w => w.length > 1 && !stopWords.has(w));
+
+  if (tokens.length === 0) {
+    return combined.includes(q);
+  }
+
+  let matched = 0;
+  for (const token of tokens) {
+    if (combined.includes(token)) {
+      matched++;
+    }
+  }
+
+  const ratio = matched / tokens.length;
+
+  if (tokens.length <= 3) {
+    return matched === tokens.length;
+  }
+  return ratio >= 0.75;
+}
+
 async function execute({ query, member, channel, reply, interaction }) {
   const voice = member.voice?.channel;
   if (!voice) {
@@ -258,6 +307,38 @@ async function execute({ query, member, channel, reply, interaction }) {
     return;
   }
 
+  // ─── 4. Confident Match Check → Play Immediately ─────────────────
+  const hasDirectMatch = results.length === 1 || isStrongMatch(query, results[0]);
+
+  if (hasDirectMatch) {
+    const track = results[0];
+    track.requestedBy = member?.displayName || member?.user?.username || 'User';
+
+    const queue = getOrCreateQueue(member.guild.id);
+    if (!queue.connection) {
+      await queue.connect(voice, channel);
+    }
+
+    const wasPlaying =
+      (queue.player.state.status === AudioPlayerStatus.Playing ||
+       queue.player.state.status === AudioPlayerStatus.Buffering ||
+       queue.player.state.status === AudioPlayerStatus.Paused) &&
+      queue.nowPlaying();
+
+    await queue.enqueue([track], channel);
+
+    if (!wasPlaying) {
+      await cleanupReply();
+    } else {
+      await cleanupReply();
+      const queuedCard = buildAddedToQueueEmbed(track, queue.tracks.length);
+      const qMsg = await channel.send({ embeds: [queuedCard] }).catch(() => {});
+      if (qMsg) setTimeout(() => qMsg.delete().catch(() => {}), 10000);
+    }
+    return;
+  }
+
+  // ─── 5. No Confident Match → Show Option Songs Dropdown ───────────
   const numEmojis = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
 
   // Build the select-menu options (encoded value to bypass rate-limited metadata fetching)
