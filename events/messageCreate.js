@@ -1,55 +1,214 @@
 /**
  * Event: messageCreate
- * Mirrors all slash commands via !prefix (e.g. !play, !skip, !playlist save my-list).
+ * Fast prefix command router supporting m! (e.g. m!p, m!s, m!help, m!q).
+ * Supports aliases, case-insensitivity, bot mention prefix, and structured options.
  */
+
+const { getQueue } = require('../lib/player');
+
+// Comprehensive command alias mapping
+const ALIASES = {
+  // Playback
+  p: 'play',
+  play: 'play',
+  s: 'skip',
+  skip: 'skip',
+  next: 'skip',
+  fs: 'skip',
+  forceskip: 'skip',
+  prev: 'previous',
+  previous: 'previous',
+  back: 'previous',
+  pause: 'pause',
+  resume: 'resume',
+  unpause: 'resume',
+  stop: 'stop',
+  leave: 'stop',
+  disconnect: 'stop',
+  dc: 'stop',
+
+  // Queue & Navigation
+  q: 'queue',
+  queue: 'queue',
+  np: 'nowplaying',
+  nowplaying: 'nowplaying',
+  now: 'nowplaying',
+  playing: 'nowplaying',
+  current: 'nowplaying',
+  l: 'loop',
+  loop: 'loop',
+  repeat: 'loop',
+  sh: 'shuffle',
+  shuffle: 'shuffle',
+  ap: 'autoplay',
+  autoplay: 'autoplay',
+  auto: 'autoplay',
+
+  // Audio & Utilities
+  vol: 'volume',
+  v: 'volume',
+  volume: 'volume',
+  ly: 'lyrics',
+  lyrics: 'lyrics',
+  pl: 'playlist',
+  playlist: 'playlist',
+  playlists: 'playlist',
+  resumeplaylist: 'resumeplaylist',
+  playlistresume: 'resumeplaylist',
+  resumepl: 'resumeplaylist',
+  plresume: 'resumeplaylist',
+  rpl: 'resumeplaylist',
+  plr: 'resumeplaylist',
+  clip: 'clip',
+
+  // Info & Help
+  h: 'help',
+  help: 'help',
+  cmd: 'help',
+  cmds: 'help',
+  commands: 'help',
+  ping: 'ping',
+  latency: 'ping',
+};
 
 module.exports = {
   name: 'messageCreate',
   async execute(message) {
-    if (message.author.bot) return;
-    const prefix = process.env.PREFIX || '!';
-    if (!message.content.startsWith(prefix)) return;
+    if (!message || message.author?.bot) return;
 
-    const args = message.content.slice(prefix.length).trim().split(/\s+/);
-    const cmdName = args.shift()?.toLowerCase();
-    if (!cmdName) return;
+    const configuredPrefix = (process.env.PREFIX || 'm!').toLowerCase();
+    const contentLower = message.content.toLowerCase();
+    const botMention = message.client.user ? `<@!?${message.client.user.id}>` : null;
+    const botMentionRegex = botMention ? new RegExp(`^${botMention}(?:\\s+)?`, 'i') : null;
 
-    const command = message.client.commands.get(cmdName);
-    if (!command) return;
-
-    // Build options from args
-    const opts = {};
-
-    // Special handling for subcommand-based commands (playlist)
-    if (cmdName === 'playlist') {
-      opts.subcommand = args[0]?.toLowerCase() ?? '';
-      opts.name = args.slice(1).join(' ') || undefined;
-    } else if (cmdName === 'play') {
-      opts.query = args.join(' ');
-    } else if (cmdName === 'volume') {
-      opts.level = parseInt(args[0], 10) || 100;
-    } else if (cmdName === 'queue') {
-      opts.page = parseInt(args[0], 10) || 1;
+    let prefixLength = 0;
+    if (contentLower.startsWith(configuredPrefix)) {
+      prefixLength = configuredPrefix.length;
+    } else if (contentLower.startsWith('m!')) {
+      prefixLength = 2;
+    } else if (contentLower.startsWith('!')) {
+      prefixLength = 1;
+    } else if (botMentionRegex && botMentionRegex.test(message.content)) {
+      const match = message.content.match(botMentionRegex);
+      prefixLength = match ? match[0].length : 0;
     }
 
-    let replied = false;
-    const replyFn = async (content) => {
-      try {
-        if (typeof content === 'string') {
-          if (!replied) {
-            replied = true;
-            await message.reply(content);
-          } else {
-            await message.channel.send(content);
-          }
-        } else {
-          if (!replied) {
-            replied = true;
-            await message.reply(content);
-          } else {
-            await message.channel.send(content);
-          }
+    if (prefixLength === 0) return;
+
+    const rawArgs = message.content.slice(prefixLength).trim();
+    if (!rawArgs) return;
+
+    const args = rawArgs.split(/\s+/);
+    const rawCmd = args.shift()?.toLowerCase();
+    if (!rawCmd) return;
+
+    const resolvedCmd = ALIASES[rawCmd] || rawCmd;
+    const command = message.client.commands.get(resolvedCmd);
+    if (!command) return;
+
+    const activePrefix = process.env.PREFIX || 'm!';
+
+    // Build options object mapped to slash command option names
+    const opts = {};
+
+    if (resolvedCmd === 'play') {
+      const query = args.join(' ').trim();
+      if (!query) {
+        const usageMsg = await message.reply(`❌ **Usage:** \`${activePrefix}play <song name or link>\` (or \`${activePrefix}p <query>\`)`).catch(() => {});
+        if (usageMsg) setTimeout(() => usageMsg.delete().catch(() => {}), 10000);
+        setTimeout(() => message.delete().catch(() => {}), 10000);
+        return;
+      }
+      opts.query = query;
+    } else if (resolvedCmd === 'volume') {
+      if (args.length === 0) {
+        const q = getQueue(message.guild.id);
+        const cur = q ? q.volume : 100;
+        const volMsg = await message.reply(`🔊 Current volume is **${cur}%**. Change it with: \`${activePrefix}volume <0-200>\` (or \`${activePrefix}vol <0-200>\`)`).catch(() => {});
+        if (volMsg) setTimeout(() => volMsg.delete().catch(() => {}), 10000);
+        setTimeout(() => message.delete().catch(() => {}), 10000);
+        return;
+      }
+      opts.level = parseInt(args[0], 10) || 100;
+    } else if (resolvedCmd === 'queue') {
+      opts.page = args[0] ? parseInt(args[0], 10) || 1 : 1;
+    } else if (resolvedCmd === 'playlist') {
+      const firstArg = args[0]?.toLowerCase();
+      if (!firstArg || firstArg === 'list') {
+        opts.subcommand = 'list';
+      } else if (firstArg === 'play' || firstArg === 'load') {
+        opts.subcommand = 'load';
+        const target = args.slice(1).join(' ').trim();
+        if (/^\d+$/.test(target)) {
+          opts.index = parseInt(target, 10);
         }
+        opts.name = target || undefined;
+      } else if (/^\d+$/.test(firstArg)) {
+        // e.g. m!pl 1 -> immediately load playlist #1
+        opts.subcommand = 'load';
+        opts.index = parseInt(firstArg, 10);
+        opts.name = firstArg;
+      } else if (firstArg === 'save' || firstArg === 'create') {
+        opts.subcommand = 'save';
+        opts.name = args.slice(1).join(' ').trim() || undefined;
+      } else if (firstArg === 'delete' || firstArg === 'del' || firstArg === 'remove' || firstArg === 'rm') {
+        opts.subcommand = 'delete';
+        const target = args.slice(1).join(' ').trim();
+        if (/^\d+$/.test(target)) {
+          opts.index = parseInt(target, 10);
+        }
+        opts.name = target || undefined;
+      } else if (firstArg === 'show' || firstArg === 'view') {
+        opts.subcommand = 'show';
+        const target = args.slice(1).join(' ').trim();
+        if (/^\d+$/.test(target)) {
+          opts.index = parseInt(target, 10);
+        }
+        opts.name = target || undefined;
+      } else if (firstArg === 'resume') {
+        opts.subcommand = 'resume';
+      } else {
+        // Direct playlist name e.g. m!pl MyMix
+        opts.subcommand = 'load';
+        opts.name = args.join(' ').trim();
+      }
+    } else if (resolvedCmd === 'lyrics') {
+      opts.song = args.join(' ').trim() || undefined;
+    } else if (resolvedCmd === 'help') {
+      opts.command = args[0]?.toLowerCase() || undefined;
+    } else if (resolvedCmd === 'clip') {
+      opts.subcommand = args[0]?.toLowerCase() ?? 'list';
+      opts.start = args[1];
+      opts.end = args[2];
+      opts.name = args.slice(3).join(' ');
+    }
+
+    let initialMessage = null;
+    const replyFn = async (content, replyOpts = {}) => {
+      try {
+        const payload = typeof content === 'string' ? { content } : content;
+        let sent;
+        if (!initialMessage) {
+          sent = await message.reply(payload);
+          initialMessage = sent;
+        } else {
+          sent = await message.channel.send(payload);
+        }
+
+        // Auto-delete feedback messages after 10 seconds to keep chat pristine
+        // (exempting help manual, full paginated queue, and interactive dropdowns)
+        const hasComponents = Boolean(payload.components && payload.components.length > 0);
+        const isExempt = resolvedCmd === 'help' || resolvedCmd === 'queue' || hasComponents || replyOpts.persist;
+        if (!isExempt && sent && typeof sent.delete === 'function') {
+          setTimeout(() => {
+            sent.delete().catch(() => {});
+          }, 10000);
+          setTimeout(() => {
+            message.delete().catch(() => {});
+          }, 10000);
+        }
+
+        return sent;
       } catch (err) {
         console.error('[prefix:reply]', err.message);
       }
@@ -62,10 +221,11 @@ module.exports = {
         channel: message.channel,
         reply: replyFn,
         options: opts,
+        guild: message.guild,
       });
     } catch (err) {
-      console.error('[prefix]', err);
-      replyFn('❌ Something went wrong.');
+      console.error(`[prefix:${resolvedCmd}] execution error:`, err);
+      replyFn(`❌ Something went wrong while running \`${activePrefix}${rawCmd}\`.`);
     }
   },
 };
