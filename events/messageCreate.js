@@ -231,9 +231,13 @@ module.exports = {
         }
 
         // Auto-delete feedback messages after 10 seconds to keep chat pristine
-        // (exempting help manual, full paginated queue, and interactive dropdowns)
+        // (Exempting only interactive menus with components, e.g. help directory or queue pagination)
         const hasComponents = Boolean(payload.components && payload.components.length > 0);
-        const isExempt = resolvedCmd === 'help' || resolvedCmd === 'queue' || hasComponents || replyOpts.persist;
+        const isHelpMenu = resolvedCmd === 'help' && hasComponents;
+        const isQueueMenu = resolvedCmd === 'queue' && hasComponents && !opts.jump;
+        const isSelectMenu = hasComponents && payload.components.some(r => r.components?.some(c => c.type === 3 || c.data?.type === 3));
+        const isExempt = isHelpMenu || isQueueMenu || isSelectMenu || replyOpts.persist;
+
         if (!isExempt && sent && typeof sent.delete === 'function') {
           setTimeout(() => {
             sent.delete().catch(() => {});
@@ -257,6 +261,9 @@ module.exports = {
         reply: replyFn,
         options: opts,
         guild: message.guild,
+        message: message,
+        client: message.client,
+        interaction: null,
       });
     } catch (err) {
       console.error(`[prefix:${resolvedCmd}] execution error:`, err);

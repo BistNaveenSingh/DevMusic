@@ -243,6 +243,16 @@ module.exports = {
           await replyFn('❌ An unexpected error occurred while running this command.');
         }
 
+        // Auto-delete feedback slash command replies after 10 seconds to keep channel clean
+        const feedbackCmds = new Set(['skip', 'pause', 'resume', 'volume', 'loop', 'shuffle', 'previous', 'stop', 'skipto', 'ping']);
+        const isQueueJump = interaction.commandName === 'queue' && Boolean(opts.jump || opts.track);
+        const isPlaylistFeedback = interaction.commandName === 'playlist' && ['addcurrent', 'delete'].includes(sub);
+        if (feedbackCmds.has(interaction.commandName) || isQueueJump || isPlaylistFeedback) {
+          setTimeout(() => {
+            interaction.deleteReply().catch(() => {});
+          }, 10000);
+        }
+
         // Safety fallback: if command finished without sending a reply and interaction is still deferred/unanswered
         if (!hasReplied && (interaction.deferred || !interaction.replied)) {
           console.warn(`[slash:fallback] Command /${interaction.commandName} completed without calling reply(). Sending fallback response.`);
@@ -546,7 +556,7 @@ module.exports = {
             });
             setTimeout(() => {
               interaction.deleteReply().catch(() => { });
-            }, 3000);
+            }, 10000);
           } catch (err) {
             console.error('[search:editReply]', err.message);
           }
@@ -609,7 +619,7 @@ module.exports = {
             });
             setTimeout(() => {
               interaction.deleteReply().catch(() => { });
-            }, 3000);
+            }, 10000);
           } catch (err) {
             console.error('[search_select:editReply]', err.message);
           }
@@ -665,7 +675,7 @@ module.exports = {
             });
             setTimeout(() => {
               interaction.deleteReply().catch(() => { });
-            }, 3000);
+            }, 10000);
           } catch (err) {
             console.error('[playlist:editReply]', err.message);
           }

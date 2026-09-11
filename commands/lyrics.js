@@ -29,7 +29,7 @@ async function execute({ member, reply, options }) {
   }
 
   const embed = new EmbedBuilder()
-    .setColor(COLORS.BLACK)
+    .setColor(COLORS.PRIMARY || 0x2B2D31)
     .setAuthor({
       name: 'DevMusic • LRCLIB Lyrics',
       iconURL: 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',

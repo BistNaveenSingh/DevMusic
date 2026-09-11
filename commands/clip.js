@@ -23,7 +23,7 @@ async function execute({ member, reply }) {
     .setTitle(`🎬 ${track.title}`)
     .setURL(track.url)
     .setDescription(`👤 **Artist / Channel:** \`${track.artist}\`\n\nClick the button below to watch the full music video on YouTube.`)
-    .setColor(COLORS.BLACK)
+    .setColor(COLORS.PRIMARY || 0x2B2D31)
     .setFooter({ text: 'DevMusic Video Deck' });
 
   if (track.thumbnail) {
