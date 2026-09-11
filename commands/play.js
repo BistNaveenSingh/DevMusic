@@ -142,7 +142,7 @@ async function execute({ query, member, channel, reply, interaction }) {
 
   function buildAddedToQueueEmbed(track, position) {
     const embed = new EmbedBuilder()
-      .setColor(COLORS.PRIMARY)
+      .setColor(COLORS.PRIMARY || 0x2B2D31)
       .setAuthor({
         name: 'Added to queue',
         iconURL: 'https://cdn-icons-png.flaticon.com/512/3844/3844724.png',
