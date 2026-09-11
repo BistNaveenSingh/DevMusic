@@ -40,6 +40,9 @@ const ALIASES = {
   repeat: 'loop',
   sh: 'shuffle',
   shuffle: 'shuffle',
+  ap: 'autoplay',
+  autoplay: 'autoplay',
+  auto: 'autoplay',
 
   // Audio & Utilities
   vol: 'volume',
