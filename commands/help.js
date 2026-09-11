@@ -68,9 +68,16 @@ const COMMAND_DETAILS = {
   queue: {
     name: 'queue',
     aliases: ['q'],
-    description: 'Display interactive paginated list of all queued tracks with total duration.',
-    usage: 'm!queue [page]  (or  m!q)',
-    examples: ['m!queue', 'm!q 2'],
+    description: 'Display interactive paginated list of all queued tracks or jump directly to a track number.',
+    usage: 'm!queue [page]  (or  m!q <track_number> to play that song)',
+    examples: ['m!queue', 'm!q', 'm!q 4'],
+  },
+  skipto: {
+    name: 'skipto',
+    aliases: ['jump', 'jumpto'],
+    description: 'Jump directly to a specific song number in the queue.',
+    usage: 'm!skipto <song_number>',
+    examples: ['m!skipto 4', 'm!jump 2'],
   },
   nowplaying: {
     name: 'nowplaying',
@@ -104,8 +111,8 @@ const COMMAND_DETAILS = {
     name: 'playlist',
     aliases: ['pl', 'playlists'],
     description: 'Save, play, view, resume, or delete personal cloud playlists backed by MongoDB.',
-    usage: 'm!playlist <play|create|add|list|resume|delete> [name]',
-    examples: ['m!playlist play Favorites', 'm!playlist resume', 'm!pl list', 'm!pl add MyMix'],
+    usage: 'm!playlist <play|save|list|delete|show> [name|index] [song_number]',
+    examples: ['m!pl 1', 'm!pl 1 2', 'm!pl play Favorites', 'm!pl list', 'm!pl delete 1'],
   },
   lyrics: {
     name: 'lyrics',

@@ -30,6 +30,9 @@ const ALIASES = {
   // Queue & Navigation
   q: 'queue',
   queue: 'queue',
+  skipto: 'skipto',
+  jump: 'skipto',
+  jumpto: 'skipto',
   np: 'nowplaying',
   nowplaying: 'nowplaying',
   now: 'nowplaying',
@@ -131,23 +134,21 @@ module.exports = {
       }
       opts.level = parseInt(args[0], 10) || 100;
     } else if (resolvedCmd === 'queue') {
-      opts.page = args[0] ? parseInt(args[0], 10) || 1 : 1;
+      const firstArg = args[0]?.toLowerCase();
+      if (/^\d+$/.test(firstArg)) {
+        // e.g. m!q 4 -> plays 4th song in queue!
+        opts.jump = parseInt(firstArg, 10);
+      } else if (firstArg === 'page' || firstArg === 'p') {
+        opts.page = parseInt(args[1], 10) || 1;
+      } else {
+        opts.page = 1;
+      }
+    } else if (resolvedCmd === 'skipto') {
+      opts.track = parseInt(args[0], 10) || 1;
     } else if (resolvedCmd === 'playlist') {
       const firstArg = args[0]?.toLowerCase();
       if (!firstArg || firstArg === 'list') {
         opts.subcommand = 'list';
-      } else if (firstArg === 'play' || firstArg === 'load') {
-        opts.subcommand = 'load';
-        const target = args.slice(1).join(' ').trim();
-        if (/^\d+$/.test(target)) {
-          opts.index = parseInt(target, 10);
-        }
-        opts.name = target || undefined;
-      } else if (/^\d+$/.test(firstArg)) {
-        // e.g. m!pl 1 -> immediately load playlist #1
-        opts.subcommand = 'load';
-        opts.index = parseInt(firstArg, 10);
-        opts.name = firstArg;
       } else if (firstArg === 'save' || firstArg === 'create') {
         opts.subcommand = 'save';
         opts.name = args.slice(1).join(' ').trim() || undefined;
@@ -167,10 +168,44 @@ module.exports = {
         opts.name = target || undefined;
       } else if (firstArg === 'resume') {
         opts.subcommand = 'resume';
-      } else {
-        // Direct playlist name e.g. m!pl MyMix
+      } else if (firstArg === 'play' || firstArg === 'load') {
+        // e.g. m!pl play 1 OR m!pl play 1 2 OR m!pl play MyMix OR m!pl play MyMix 2
         opts.subcommand = 'load';
-        opts.name = args.join(' ').trim();
+        const restArgs = args.slice(1);
+        if (restArgs.length === 0) {
+          // show dropdown
+        } else if (/^\d+$/.test(restArgs[0])) {
+          opts.playlistIndex = parseInt(restArgs[0], 10);
+          if (restArgs[1] && /^\d+$/.test(restArgs[1])) {
+            opts.trackIndex = parseInt(restArgs[1], 10);
+          }
+        } else {
+          // Playlist name, possibly with track number at end
+          const lastArg = restArgs[restArgs.length - 1];
+          if (restArgs.length > 1 && /^\d+$/.test(lastArg)) {
+            opts.trackIndex = parseInt(lastArg, 10);
+            opts.name = restArgs.slice(0, -1).join(' ').trim();
+          } else {
+            opts.name = restArgs.join(' ').trim();
+          }
+        }
+      } else if (/^\d+$/.test(firstArg)) {
+        // e.g. m!pl 1 OR m!pl 1 2
+        opts.subcommand = 'load';
+        opts.playlistIndex = parseInt(firstArg, 10);
+        if (args[1] && /^\d+$/.test(args[1])) {
+          opts.trackIndex = parseInt(args[1], 10);
+        }
+      } else {
+        // e.g. m!pl MyMix OR m!pl MyMix 2
+        opts.subcommand = 'load';
+        const lastArg = args[args.length - 1];
+        if (args.length > 1 && /^\d+$/.test(lastArg)) {
+          opts.trackIndex = parseInt(lastArg, 10);
+          opts.name = args.slice(0, -1).join(' ').trim();
+        } else {
+          opts.name = args.join(' ').trim();
+        }
       }
     } else if (resolvedCmd === 'lyrics') {
       opts.song = args.join(' ').trim() || undefined;
