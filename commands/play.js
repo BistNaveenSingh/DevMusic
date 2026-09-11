@@ -20,7 +20,7 @@ const {
   StringSelectMenuOptionBuilder,
   ActionRowBuilder,
 } = require('discord.js');
-const { AudioPlayerStatus } = require('@discordjs/voice');
+const { AudioPlayerStatus, VoiceConnectionStatus } = require('@discordjs/voice');
 const youtube = require('../lib/youtube');
 const spotify = require('../lib/spotify');
 const { getOrCreateQueue } = require('../lib/player');
@@ -177,7 +177,7 @@ async function execute({ query, member, channel, reply, interaction }) {
     }
 
     const queue = getOrCreateQueue(member.guild.id);
-    if (!queue.connection) {
+    if (!queue.connection || queue.connection.state.status === VoiceConnectionStatus.Destroyed || queue.connection.state.status === VoiceConnectionStatus.Disconnected) {
       await queue.connect(voice, channel);
     }
 
@@ -269,7 +269,7 @@ async function execute({ query, member, channel, reply, interaction }) {
     info.requestedBy = member.displayName || member.user.username;
 
     const queue = getOrCreateQueue(member.guild.id);
-    if (!queue.connection) {
+    if (!queue.connection || queue.connection.state.status === VoiceConnectionStatus.Destroyed || queue.connection.state.status === VoiceConnectionStatus.Disconnected) {
       await queue.connect(voice, channel);
     }
 
@@ -315,7 +315,7 @@ async function execute({ query, member, channel, reply, interaction }) {
     track.requestedBy = member?.displayName || member?.user?.username || 'User';
 
     const queue = getOrCreateQueue(member.guild.id);
-    if (!queue.connection) {
+    if (!queue.connection || queue.connection.state.status === VoiceConnectionStatus.Destroyed || queue.connection.state.status === VoiceConnectionStatus.Disconnected) {
       await queue.connect(voice, channel);
     }
 
